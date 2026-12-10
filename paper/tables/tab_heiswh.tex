@@ -1,0 +1,17 @@
+\begin{table}[t]
+\caption{One scrambled qubit explains the residual attenuation, and a calibration-only weight that accounts for it. For each chain: chain index of the qubit with the largest measured readout error (``sick'') and that error; measured slopes of $\langle X\rangle$, $\langle Y\rangle$, $\langle Z\rangle$ on the qubit immediately before it (the control of the CNOT into it); correlation between measured and predicted slopes over the strong observables for the readout model alone ($r_{\rm ro}$) and with one fitted scrambling factor $(1-d)$ on the observables whose Heisenberg support contains the sick qubit; and the rank correlation of the hardware kernel with the noiseless kernel on the observables kept by $W$ and by $W_H$ (same number kept). $W_H$ was formulated after these data were seen.}\label{tab:heiswh}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+Chain & sick & $p$ (\%) & control $X/Y/Z$ & $r_{\rm ro}$ & $r_{\rm ro+scr}$ & $d$ & $W$ & $W_H$ \\
+\midrule
+Marr.\ 6q best & 1 & 2.7 & 0.91 / 0.84 / 0.94 & 0.39 & 0.56 & 0.10 & 0.990 & 0.996 \\
+Marr.\ 6q worst & 5 & 41.3 & 0.42 / 0.35 / 0.92 & 0.95 & 0.99 & 0.47 & 0.988 & 0.995 \\
+Marr.\ 12q worst & 11 & 40.6 & 0.41 / 0.61 / 0.65 & 0.93 & 0.93 & 0.12 & 0.990 & 0.974 \\
+King.\ 12q best & 5 & 1.6 & 0.87 / 0.89 / 0.95 & 0.15 & 0.15 & 0.04 & 0.993 & 0.996 \\
+King.\ 12q worst & 4 & 45.2 & 0.22 / 0.10 / 0.74 & 0.59 & 0.93 & 0.79 & 0.853 & 0.967 \\
+Basque 6q best & 5 & 0.6 & 0.97 / 0.94 / 0.95 & 0.16 & 0.07 & 0.03 & 0.996 & 0.997 \\
+Basque 6q worst & 5 & 36.6 & 0.46 / 0.42 / 0.87 & 0.95 & 0.99 & 0.35 & 0.997 & 0.996 \\
+\botrule
+\end{tabular*}
+\end{table}

@@ -1,0 +1,97 @@
+%% Supplementary Information for "Calibration-aware observable pruning for projected quantum kernels on noisy superconducting processors"
+%% Compile: pdflatex supplement; bibtex supplement; pdflatex supplement; pdflatex supplement
+\documentclass[pdflatex,sn-nature]{sn-jnl}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{rotating}
+\usepackage{xcolor}
+\usepackage{lineno}
+\linenumbers
+\newcommand{\obs}{\mathcal{O}}
+\newcommand{\Khw}{K^{\mathrm{hw}}}
+\newcommand{\Kex}{K^{\mathrm{ex}}}
+\newcommand{\ibm}[1]{\texttt{ibm\_#1}}
+\newcommand{\KW}{\ensuremath{\mathrm{KTA}\!\otimes\!W}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\makeatletter
+\newcommand{\deflabel}[2]{\expandafter\gdef\csname r@#1\endcsname{{#2}{}{}{}{}}}
+\makeatother
+% labels that live in the main text (table captions shared with it)
+\AtBeginDocument{\deflabel{sec:noisesim}{Methods}\deflabel{tab:baselines}{2}\deflabel{sec:heis}{Results}\deflabel{fig:oct}{2}\deflabel{tab:basque}{1}\deflabel{sec:diag}{Methods}}
+
+\begin{document}
+
+\title[Supplementary Information]{Supplementary Information: Calibration-aware observable pruning for projected quantum kernels on noisy superconducting processors}
+
+\author*[1]{\fnm{David} \sur{Ramos}}\email{A01281396@tec.mx}
+\author[1]{\fnm{Neil} \sur{Hern\'andez Gress}}
+\author[2]{\fnm{Unai} \sur{[Apellido]}}
+\author[2]{\fnm{[Nombre]} \sur{[Apellido]}}
+\affil*[1]{\orgdiv{School of Engineering and Sciences}, \orgname{Tecnol\'ogico de Monterrey}, \orgaddress{\city{Monterrey}, \country{Mexico}}}
+\affil[2]{\orgdiv{[Faculty of Engineering]}, \orgname{Mondragon Unibertsitatea}, \orgaddress{\city{Arrasate-Mondrag\'on}, \country{Spain}}}
+
+\abstract{This document contains the full simulation results (Supplementary Figs.~S1--S2, Tables~S1--S2), the list of hardware runs (Table~S3), the repeated-split accuracies (Table~S4), the random-pruning control (Fig.~S3, Table~S5), the coupler-weighted extension $W'$ (Table~S6), the measurement-cost accounting (Table~S7) and the full per-chain fit of the scrambled-qubit model (Table~S8). Every number is generated from the raw result files by the scripts in the repository named in the Data availability statement of the main text.}
+
+\maketitle
+
+\section*{Supplementary Note 1: simulation results}
+
+\paragraph{Dose response.} Supplementary Fig.~\ref{fig:sim}a--b shows the two Phase-1 datasets under increasing readout dose. The Frobenius criterion $\|K_{\rm pruned}-\Kex\|_F<\|K_{\rm full}-\Kex\|_F$ holds at every dose on both datasets (synthetic: 1.24 vs 1.31 at $16\times$; Breast Cancer: 0.90 vs 1.10). The accuracy criterion does not: the pruned and the full noisy kernels classify equally well within the seed-to-seed spread at every dose (synthetic $16\times$: $67.0\pm2.9\,\%$ vs $64.4\pm0.9\,\%$; Breast Cancer: $90.8\pm2.4$ vs $90.1\pm2.1$; mean $\pm$ s.d.\ over seeds). Nine further regimes meant to make the SVM sensitive to the kernel distortion (standardised features, kernel ridge regression, coherent over-rotation errors, sharp $\gamma$, small training sets, low shot counts, 8 qubits) gave the same picture and are in the repository.
+
+\paragraph{Four kernels at an equal budget.} Supplementary Fig.~\ref{fig:sim}c--d compares, at the same total number of shots per point, the fidelity kernel and the full and pruned PQK. At low dose the PQK tracks its noiseless kernel better than the fidelity kernel does ($0.999$ vs $0.969$ at dose 0 on the synthetic data), because a fidelity entry of order $1/2^n$ is harder to resolve with 270 shots than 153 expectation values are with 2\,000 shots per setting. As the dose grows the full PQK degrades as fast as the fidelity kernel ($0.32$ and $0.32$ at $16\times$ on the synthetic data; $0.71$ and $0.67$ on Breast Cancer), and the pruned PQK degrades least ($0.62$ and $0.93$). Accuracies move together: at $16\times$ on Breast Cancer, $87.8$ (fidelity), $90.2$ (full) and $91.2\,\%$ (pruned), against $96.2\,\%$ for the classical RBF kernel on the same six principal components. On the four datasets for which the classical baseline was run (synthetic, Breast Cancer, Sonar, Ionosphere) the classical kernel is at least as good as every quantum kernel, by $0$--$10$ points depending on the dataset.
+
+\paragraph{Real calibration profiles.} Supplementary Table~\ref{tab:compare} repeats the comparison on Sonar under the readout profiles of real chains, and Supplementary Table~\ref{tab:panel} and Fig.~\ref{fig:panel} extend it to seven datasets and seven profiles. On median chains of current devices (largest readout error $3.1$--$11.5\,\%$) all kernels are within $0.01$ of their noiseless version and pruning is unnecessary. On chains with one bad qubit ($p_{\max}=43\,\%$ on the Marrakesh p90 chain, $42\,\%$ on the Fez worst chain) the full PQK falls to $0.93$--$0.94$ averaged over datasets while both calibration-based selectors stay at $0.996$--$0.999$, and random selection of the same size makes things worse ($0.86$--$0.91$). When several qubits are bad at once (Marrakesh worst chain, four qubits above $20\,\%$; simulated $4\times$, three qubits at $24\,\%$) a 25\,\% subset cannot avoid all of them and the selectors recover only part of the geometry ($0.94$ and $0.88$--$0.93$). Averaged over datasets, the full set and $\KW$ stay within about 2 points of the noiseless $77.8\,\%$ accuracy on the first five profiles, $W$ alone is about $2$--$6$ points below it (it keeps clean observables whether or not they are informative) and random selection about $4$--$6$ points below; on the Marrakesh worst chain and at $4\times$ the full set loses 4--6 points and $\KW$ 2--4.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{figures/Fig2.pdf}
+\caption{\textbf{Simulated noise.} 3 seeds (5 at doses 4 and 16 in c--d); means over seeds. \textbf{a, b}, Frobenius distance between the noisy kernel and the noiseless kernel on the same observables, full set versus the 25\,\% kept by the raw product $\mathrm{KTA}\cdot W$, as a function of the readout dose. \textbf{c, d}, Four-kernel comparison at an equal budget of 54\,000 shots per data point: rank correlation of the fidelity kernel, the full PQK and the pruned PQK with their noiseless counterparts.}
+\label{fig:sim}
+\end{figure}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{figures/Fig3.pdf}
+\caption{\textbf{Simulation panel.} Rank correlation between the noisy and the noiseless kernel (same observables) for seven datasets and seven readout profiles, mean over seeds. \textbf{a}, all 153 observables; \textbf{b--d}, 38 observables chosen at random, by $W$, and by $\KW$.}
+\label{fig:panel}
+\end{figure}
+
+\input{tables/tab_compare}
+\input{tables/tab_panel}
+
+\section*{Supplementary Note 2: hardware runs and repeated splits}
+Supplementary Table~\ref{tab:runs} lists every hardware stage with its device, date, chain, equivalent dose and QPU time. Supplementary Table~\ref{tab:splits} gives the repeated-split accuracies and noise flips on \ibm{basquecountry} for all selectors.
+
+\input{tables/tab_runs}
+\input{tables/tab_splits}
+
+\section*{Supplementary Note 3: random-pruning control}
+Supplementary Fig.~\ref{fig:random} and Table~\ref{tab:random} give the full random-pruning control on \ibm{basquecountry}: 500 random subsets of 39 observables from each of three families (uniform; with the same number of one- and two-qubit observables as the $W$ selection, 12 and 27; drawn only from observables that avoid the worst-readout qubit), with the full set and the two calibration-based selectors for comparison, on both chains.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{figures/Fig7.pdf}
+\caption{\textbf{Random-pruning control on \ibm{basquecountry}.} Distribution of the rank correlation with the noiseless kernel (same observables) for 500 random subsets of 39 observables per family, with the full set and the two calibration-based selectors as vertical lines.}
+\label{fig:random}
+\end{figure}
+
+\input{tables/tab_random}
+
+\section*{Supplementary Note 4: coupler-weighted extension $W'$}
+Before the scrambled-qubit diagnosis of the main text we tested a coupler-weighted extension of the readout weight, $W'_m = W_m\,G_m$ with $G_m=\prod(1-\epsilon_{qq'})$ over the couplers of the chain that touch a qubit of $O_m$ ($\epsilon_{qq'}$: calibrated two-qubit gate error), keeping the same number of observables as $W$ (Supplementary Table~\ref{tab:wext}). It helps the Kingston worst chain ($0.853\to0.891$), is neutral or marginally positive on the Basque chains and on the Kingston best chain, and degrades the Marrakesh runs ($0.990\to0.974$ on the best 6-qubit chain, $0.990\to0.965$ on the 12-qubit chain), where couplers with calibrated errors of $2.1$--$2.6\,\%$ caused only the uniform attenuation described in the main text. A calibrated two-qubit error is a poor predictor of observable-selective attenuation, and the randomized-benchmarking error of a coupler that includes a $40\,\%$-readout qubit is itself unreliable, since it is read out through that qubit. $T_2$ was not included because same-day values were not recorded for \ibm{basquecountry}.
+
+\input{tables/tab_wext}
+
+\section*{Supplementary Note 5: measurement cost}
+Supplementary Table~\ref{tab:cost} gives the circuit and shot accounting of the \ibm{basquecountry} campaign for the full PQK, the pruned PQK and the fidelity kernel.
+
+\input{tables/tab_cost}
+
+\section*{Supplementary Note 6: scrambled-qubit fit, all chains}
+Supplementary Table~\ref{tab:heis} gives, for every chain, the number of strong observables whose Heisenberg support contains the worst-readout qubit and the correlation between measured and predicted slopes without and with the one-parameter scrambling factor; Supplementary Table~\ref{tab:wh} gives the $W_H$ selections with whole tie groups and with exactly the number of observables kept by $W$.
+
+\input{tables/tab_heis}
+\input{tables/tab_wh}
+
+\bibliography{refs}
+
+\end{document}
