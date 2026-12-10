@@ -8,6 +8,7 @@ Both are returned scaled to [-pi, pi] so they can be fed directly as rotation an
 """
 from __future__ import annotations
 
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.datasets import fetch_openml, load_breast_cancer, load_wine
@@ -67,9 +68,15 @@ def load_tabular(name: str, n_components: int = 6, seed: int = 42):
         d = load_wine(); X, t = d.data, (d.target != 0).astype(int)
     else:
         oml_name, version = OPENML[name]
-        d = fetch_openml(name=oml_name, version=version, as_frame=True, parser="auto")
-        X = d.data.apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=float)
-        t = pd.factorize(d.target)[0]
+        local = Path(__file__).resolve().parent / "data" / f"{name}.csv"
+        if local.exists():                      # offline copy (UCI row order, label in the last column); same rows as OpenML
+            df = pd.read_csv(local, header=None)
+            X = df.iloc[:, :-1].apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=float)
+            t = pd.factorize(df.iloc[:, -1])[0]
+        else:
+            d = fetch_openml(name=oml_name, version=version, as_frame=True, parser="auto")
+            X = d.data.apply(pd.to_numeric, errors="coerce").fillna(0.0).to_numpy(dtype=float)
+            t = pd.factorize(d.target)[0]
     y = np.where(t == 0, -1.0, 1.0)
     if X.shape[1] < n_components:
         raise ValueError(f"{name} has {X.shape[1]} features, fewer than {n_components} qubits")
