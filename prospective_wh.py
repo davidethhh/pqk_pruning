@@ -13,19 +13,28 @@ machinery unchanged (same circuits, settings, chunking, readout-check circuits i
     python prospective_wh.py fetch                     # pull finished jobs
     python prospective_wh.py analyze                   # validity criteria, W vs W_H, control-qubit slopes, baselines
 
-Pre-stated chain rule (scan): a linear 6-qubit path in which exactly one qubit has calibrated readout error >= 20 %,
+Pre-stated chain rule (scan): a linear 6-qubit path in which exactly one qubit has calibrated readout error >= 30 %,
 that qubit is interior (chain index 1..4), every other qubit is < 5 %, and every coupler is < 5 %.  Among the
 qualifying chains of all devices scanned, prefer a sick qubit at chain index 2 or 3 (so that observables straddle it
 on both sides), then the smallest largest-non-sick readout error; ties by device order as given on the command line,
 then by qubit tuple.  No chain is ever chosen by hand.
 
-Pre-stated validity (analyze): the readout-check circuits of the run must confirm the sick qubit at >= 20 % and every
+Pre-stated validity (analyze): the readout-check circuits of the run must confirm the sick qubit at >= 30 % and every
 other chain qubit at < 5 % (mean over jobs).  If not, the run is VOID BY CRITERION (stale calibration) and is
 reported as such; it is neither a success nor a failure of the model.
 
-Pre-stated success metric: Spearman correlation between the hardware kernel and the noiseless kernel on the kept
-observables (training block), W_H with exactly the same number of observables as W, compared with W.  Secondary:
-the X and Y slopes of the control qubit (index sick-1) below its Z slope by more than three standard errors.
+Pre-stated primary outcome: Delta = Spearman(hardware kernel vs noiseless kernel on the kept observables, training block)
+for W_H with exactly the same number of observables as W (ties by observable index), minus the same for W; bootstrap
+over the training points gives its 95 % interval.  CONFIRMED if Delta > 0.01 and the lower bound > 0; NOT CONFIRMED if the
+upper bound < 0; otherwise NOT EXERCISED (no resolvable scrambling on this chain; the fitted d is reported).  Under the
+scrambled-qubit model with the smallest d seen so far (0.35) the predicted Delta is >= 0.025 against a resolution of
+about 0.002 at 56 training points.  Mechanism tests (co-primary): X, Y slopes of the control qubit (sick-1) below its Z
+slope by > 3 s.e.; Z slope of the qubit after the sick one below its X slope by > 3 s.e.; hit/unhit slope ratio < 1.
+Secondary: W_H >= all observables on the 4 best-readout qubits.  The chain is listed in the canonical order of
+linear_chains; the CX ladder runs along that order, so "control" means chain index sick-1.
+Resuming: if a frozen design exists under the tag, `freeze` resubmits only missing chunks and never rewrites the
+pre-registration.  Budget: the remaining allowance of the plan (28-day rolling window) is read from service.usage()
+or typed in from the dashboard, and the run is refused if it does not fit.
 """
 from __future__ import annotations
 import argparse, hashlib, json, sys
@@ -40,12 +49,15 @@ from kernel import gaussian_kernel, median_gamma
 from pqk import build_observables, exact_features
 
 RESULTS = Path("results")
-SICK_MIN, CLEAN_MAX, N = 0.20, 0.05, 6
+SICK_MIN, CLEAN_MAX, N = 0.30, 0.05, 6          # 0.30: calibrated 21 % qubits measured 1-9 % in October; >= 33 % always confirmed
 DEFAULT_BACKENDS = ["ibm_fez", "ibm_marrakesh", "ibm_kingston"]   # Heron r2 only, like the four devices in the paper
-CFG = {"service_name": None, "backend": None, "tag": None, "dataset": "sonar", "n_qubits": N, "n_train": 48, "n_test": 24,
+CFG = {"service_name": None, "backend": None, "tag": None, "dataset": "sonar", "n_qubits": N, "n_train": 56, "n_test": 8,
        "shots": 1000, "fid_shots": "matched", "stages": ["pqk_bad"], "max_circuits_per_job": 1000, "budget_minutes": 10.0,
-       "keep_fraction": 0.25, "seed": 42, "chains": None, "qpu_safety_factor": 1.5}
+       "keep_fraction": 0.25, "seed": 42, "chains": None, "qpu_safety_factor": 1.2}   # 64 points x 15 settings + 2 checks = 962 circuits: ONE job
 
+
+DELTA_MIN = 0.01        # pre-stated: CONFIRMED needs Spearman(W_H) - Spearman(W) > DELTA_MIN and bootstrap 2.5 % bound > 0
+N_BOOT = 1000
 
 # ---------------------------------------------------------------- Heisenberg support and the two weights
 def heisenberg_support(o, n: int) -> set[int]:
@@ -141,6 +153,35 @@ def scan(backends: list[str], service_name: str | None, from_json: list[str] | N
 
 
 # ---------------------------------------------------------------- freeze + submit
+def remaining_open_plan_seconds(svc) -> float | None:
+    """Remaining allowance of the account's plan in this 28-day window, from service.usage(); None if the structure is unknown."""
+    try:
+        u = svc.usage()
+    except Exception as e:
+        print(f"   warning: service.usage() failed ({e})"); return None
+    def find(d, keys):
+        if isinstance(d, dict):
+            for k, v in d.items():
+                if k in keys and isinstance(v, (int, float)): return float(v)
+                r = find(v, keys)
+                if r is not None: return r
+        if isinstance(d, list):
+            for v in d:
+                r = find(v, keys)
+                if r is not None: return r
+        return None
+    rem = find(u, {"usage_remaining_seconds", "remaining_seconds", "quantum_seconds_remaining"})
+    if rem is None:
+        used, quota = find(u, {"usage", "usage_seconds", "quantum_seconds"}), find(u, {"quota", "quota_seconds", "limit"})
+        if used is not None and quota is not None: rem = quota - used
+    print(f"   service.usage(): {json.dumps(u)[:300]}")
+    return rem
+
+
+def file_hashes() -> dict:
+    return {f: hashlib.sha1(open(f, "rb").read()).hexdigest()[:12] for f in ("prospective_wh.py", "basque_experiment.py", "pqk.py", "calibration_scan.py", "dataset_loader.py", "data/sonar.csv") if Path(f).exists()}
+
+
 def freeze(backend_name: str, chain: list[int], service_name: str | None, dry: bool, tag: str | None) -> None:
     obs = build_observables(N)
     if dry:
@@ -148,32 +189,65 @@ def freeze(backend_name: str, chain: list[int], service_name: str | None, dry: b
         backend, svc = FakeMarrakesh(), None
     else:
         svc = connect(service_name); backend = svc.backend(backend_name)
+    tag = tag or f"{'dry_' if dry else ''}prosp_{backend.name.replace('ibm_', '')}_{datetime.now(timezone.utc).strftime('%Y%m%d')}"
+    cfg = dict(CFG, service_name=service_name, backend=backend.name, tag=tag, chains={"good": list(chain), "bad": list(chain)})
+    spath = B.state_path(cfg)
+    if spath.exists() and "X_train" in json.load(open(spath)):
+        # a frozen design already exists under this tag: resume (B.run resubmits only missing/failed chunks); never rewrite the prereg
+        print(f"== resuming frozen design {spath}; pre-registration untouched")
+        B.run(cfg, backend, service=svc, dry=dry, submit_only=not dry); return
     cal = dump_calibration(backend)
     prof = chain_profile(cal, tuple(chain))
     if prof is None:
         raise SystemExit("chain has missing calibration entries today")
     p_cal = np.array(prof["readout"]); sick = int(np.argmax(p_cal))
     sel = selections(p_cal, obs, N, CFG["keep_fraction"])
-    tag = tag or f"{'dry_' if dry else ''}prosp_{backend.name.replace('ibm_', '')}_{datetime.now(timezone.utc).strftime('%Y%m%d')}"
-    cfg = dict(CFG, service_name=service_name, backend=backend.name, tag=tag, chains={"good": list(chain), "bad": list(chain)})
+    order = np.argsort(p_cal); q4 = sorted(int(q) for q in order[:4]); best4 = [i for i, o in enumerate(obs) if set(o.qubits) <= set(q4)]
+    stamps = {}
+    try:                                                   # when the calibration entries were last updated (staleness evidence)
+        props = backend.properties()
+        stamps["properties_last_update"] = str(props.last_update_date)
+        stamps["readout_error_dates"] = {str(q): str(props.readout_error(q)) + " @ " + str(next((x.date for x in props.qubits[q] if x.name == "readout_error"), None)) for q in chain}
+    except Exception as e:
+        stamps["note"] = f"backend.properties() unavailable ({str(e)[:80]})"
     prereg = {"written_at": datetime.now(timezone.utc).isoformat(), "backend": backend.name, "chain": list(chain), "dry_run": dry,
-              "calibration_pulled_at": cal["pulled_at"], "readout_cal": p_cal.tolist(), "two_qubit_cal": prof["two_qubit"],
+              "chain_orientation": "chain listed in the canonical order of linear_chains (min of the tuple and its reverse); the CX ladder runs CX(0,1)...CX(4,5) along this order, so the control of the gate into the sick qubit is chain index sick-1",
+              "calibration_pulled_at": cal["pulled_at"], "calibration_timestamps": stamps, "readout_cal": p_cal.tolist(), "two_qubit_cal": prof["two_qubit"],
               "t1_us": [None if cal["t1_s"].get(str(q), cal["t1_s"].get(q)) is None else 1e6 * cal["t1_s"].get(str(q), cal["t1_s"].get(q)) for q in chain],
               "t2_us": [None if cal["t2_s"].get(str(q), cal["t2_s"].get(q)) is None else 1e6 * cal["t2_s"].get(str(q), cal["t2_s"].get(q)) for q in chain],
-              "sick_index": sick, "control_index": sick - 1, "selection": sel,
+              "sick_index": sick, "control_index": sick - 1, "target_side_index": sick + 1, "selection": sel,
+              "best4_qubits": q4, "best4_observables": best4,
               "validity": {"sick_measured_min": SICK_MIN, "others_measured_max": CLEAN_MAX, "evaluated_on": "mean of the readout-check circuits of all jobs"},
-              "success_metric": "Spearman(K_hw, K_noiseless on kept obs, training block): WH_same_count vs W; secondary: control qubit X,Y slopes < Z slope by > 3 s.e.",
-              "config": cfg}
+              "primary": {"metric": "Delta = Spearman(K_hw, K_noiseless on kept observables, training block) for WH_same_count minus the same for W; "
+                                    "exact_k ties broken by observable index; bootstrap over training points (N_BOOT resamples) gives the 2.5/97.5 % bounds",
+                          "confirmed_if": f"Delta > {DELTA_MIN} and bootstrap 2.5 % bound > 0",
+                          "not_confirmed_if": "bootstrap 97.5 % bound < 0",
+                          "otherwise": "NOT EXERCISED: no resolvable scrambling on this chain (report fitted d); neither confirms nor refutes"},
+              "mechanism_tests": {"control_side": "X and Y slopes of qubit sick-1 below its Z slope by > 3 s.e. (through-origin regression, all points)",
+                                  "target_side": "Z slope of qubit sick+1 below its X slope by > 3 s.e. (Z_{s+1} back-propagates onto the sick qubit, X_{s+1} does not)",
+                                  "hit_vs_unhit": "mean slope of strong observables whose Heisenberg support contains the sick qubit but which are not measured on it, divided by the mean slope of strong observables not containing it; predicted < 1"},
+              "secondary": "Spearman(W_H same count) >= Spearman(all observables on the 4 best-readout qubits by calibration)",
+              "code_hashes": file_hashes(), "config": cfg}
     qual = qualifying(cal); ok = any(q["chain"] == list(chain) for q in qual)
     prereg["chain_qualifies_at_freeze"] = ok
     if not ok and not dry:
         print("   !! this chain does NOT satisfy the pre-stated rule with the calibration just pulled; refusing to submit")
         print(f"   readout today {[f'{100*v:.1f}' for v in p_cal]}%  2q {[f'{100*v:.2f}' for v in prof['two_qubit']]}%"); return
+    if not dry:                                              # the frozen machinery only knows the usage recorded in ITS state file
+        n_circ = (cfg["n_train"] + cfg["n_test"]) * 15 + 2
+        need = B.estimate_seconds(n_circ, cfg["shots"], cfg["max_circuits_per_job"], cfg["qpu_safety_factor"])
+        rem = remaining_open_plan_seconds(svc)
+        if rem is None:
+            ans = input(f"   could not read the remaining allowance automatically. Open the IBM Quantum dashboard and type the remaining QPU seconds of your plan (need about {need:.0f}): ").strip()
+            try: rem = float(ans)
+            except ValueError: raise SystemExit("   not a number; nothing submitted")
+        prereg["plan_remaining_seconds_at_freeze"] = rem; prereg["estimated_seconds"] = need
+        print(f"   plan allowance remaining: {rem:.0f} s; this run needs about {need:.0f} s (x{cfg['qpu_safety_factor']} safety)")
+        if rem < need:
+            raise SystemExit("   refused: not enough allowance left in this 28-day window")
     RESULTS.mkdir(exist_ok=True)
     ppath = RESULTS / f"prospective_{tag}_prereg.json"; json.dump(prereg, open(ppath, "w"), indent=1)
-    spath = B.state_path(cfg)
-    if not spath.exists():                                   # pre-registration goes into the state file before the design
-        B.save_state({"prereg": prereg, "dry_run": dry}, spath)
+    B.save_state({"prereg": prereg, "dry_run": dry}, spath)   # pre-registration goes into the state file before the design
     print(f"== pre-registration written: {ppath}")
     print(f"   {backend.name} chain {chain}  readout {[f'{100*v:.1f}' for v in p_cal]}%  sick idx {sick}  T2 {[None if t is None else round(t) for t in prereg['t2_us']]} us")
     print(f"   W keeps {sel['n_kept']} obs; W_H (same count) differs on {sel['n_kept'] - len(set(sel['W']) & set(sel['WH_same_count']))} of them; selection hash {sel['hash']}")
@@ -187,27 +261,28 @@ def analyze(tag: str) -> dict:
     st = json.load(open(RESULTS / f"basque_{tag}.json")); pre = st["prereg"]; obs = build_observables(N); n = N
     if "pqk_bad" not in st["counts"]:
         raise SystemExit("stage pqk_bad not complete; run `fetch` first")
-    Xtr, ytr, Xte, yte = (np.array(st[k]) for k in ("X_train", "y_train", "X_test", "y_test")); ntr = len(Xtr)
+    Xtr, ytr = np.array(st["X_train"]), np.array(st["y_train"]); Xte = np.array(st["X_test"]).reshape(-1, n); ntr = len(Xtr)
     F_ex = exact_features(np.vstack([Xtr, Xte]), obs); F_hw = B.features_from_counts(st["counts"]["pqk_bad"], st["settings"], n, obs, len(F_ex))
     ro = st["readout_counts"]["pqk_bad"]; pm = [B.readout_from_counts(ro[k], n) for k in sorted(ro, key=int)]; p_meas = np.mean(pm, axis=0)
-    sick, ctrl = pre["sick_index"], pre["control_index"]
+    sick, ctrl, tgt = pre["sick_index"], pre["control_index"], pre.get("target_side_index", pre["sick_index"] + 1)
     valid = p_meas[sick] >= pre["validity"]["sick_measured_min"] and all(p_meas[i] < pre["validity"]["others_measured_max"] for i in range(n) if i != sick)
-    iu = np.triu_indices(ntr, k=1)
-    def sp(idx):
-        idx = np.asarray(idx); g = median_gamma(F_ex[:ntr][:, idx])
-        return float(spearmanr(gaussian_kernel(F_hw[:ntr][:, idx], F_hw[:ntr][:, idx], median_gamma(F_hw[:ntr][:, idx]))[iu],
-                               gaussian_kernel(F_ex[:ntr][:, idx], F_ex[:ntr][:, idx], g)[iu]).correlation)
-    sel = pre["selection"]; allidx = np.arange(len(obs))
-    # baselines computed post hoc (not pre-registered): best-4 qubits by calibration, W from measured readout
-    order = np.argsort(np.array(pre["readout_cal"])); q4 = set(int(q) for q in order[:4]); best4 = [i for i, o in enumerate(obs) if set(o.qubits) <= q4]
-    Wm, WHm = weights(p_meas, obs, n); k = sel["n_kept"]
-    res = {"tag": tag, "backend": st["backend"], "chain": pre["chain"], "valid_by_criterion": bool(valid),
-           "readout_cal_pct": [round(100 * float(v), 2) for v in pre["readout_cal"]], "readout_meas_pct": [round(100 * float(v), 2) for v in p_meas],
-           "readout_meas_per_job_sick_pct": [round(100 * float(p[sick]), 1) for p in pm],
-           "spearman": {"full": sp(allidx), "W": sp(sel["W"]), "WH_same_count": sp(sel["WH_same_count"]), "WH_whole_ties": sp(sel["WH_whole_ties"]),
-                        "best4_qubits_posthoc": sp(best4), "W_measured_posthoc": sp(exact_k(Wm, k)), "WH_measured_posthoc": sp(exact_k(WHm, k))},
-           "n_kept": {"W": len(sel["W"]), "WH_same_count": len(sel["WH_same_count"]), "WH_whole_ties": len(sel["WH_whole_ties"]), "best4": len(best4)},
-           "overlap_W_WH": len(set(sel["W"]) & set(sel["WH_same_count"]))}
+    Fh, Fe = F_hw[:ntr], F_ex[:ntr]
+    def sp(idx, rows=None):
+        idx = np.asarray(idx); A, Bm = (Fh, Fe) if rows is None else (Fh[rows], Fe[rows]); iu = np.triu_indices(len(A), k=1)
+        return float(spearmanr(gaussian_kernel(A[:, idx], A[:, idx], median_gamma(A[:, idx]))[iu],
+                               gaussian_kernel(Bm[:, idx], Bm[:, idx], median_gamma(Bm[:, idx]))[iu]).correlation)
+    sel = pre["selection"]; allidx = np.arange(len(obs)); k = sel["n_kept"]
+    best4 = pre.get("best4_observables") or [i for i, o in enumerate(obs) if set(o.qubits) <= set(np.argsort(np.array(pre["readout_cal"]))[:4].tolist())]
+    Wm, WHm = weights(p_meas, obs, n)
+    S = {"full": sp(allidx), "W": sp(sel["W"]), "WH_same_count": sp(sel["WH_same_count"]), "WH_whole_ties": sp(sel["WH_whole_ties"]),
+         "best4_qubits": sp(best4), "W_measured_posthoc": sp(exact_k(Wm, k)), "WH_measured_posthoc": sp(exact_k(WHm, k))}
+    delta = S["WH_same_count"] - S["W"]
+    rng = np.random.default_rng(0); boots = []
+    for _ in range(N_BOOT):
+        rows = np.unique(rng.choice(ntr, ntr, replace=True))          # unique rows: duplicated points would create zero distances
+        if len(rows) < 10: continue
+        boots.append(sp(sel["WH_same_count"], rows) - sp(sel["W"], rows))
+    lo, hi = (float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))) if boots else (float("nan"),) * 2
     # slopes with s.e. (through-origin regression), all points
     s, se = np.zeros(len(obs)), np.zeros(len(obs))
     for m in range(len(obs)):
@@ -215,29 +290,48 @@ def analyze(tag: str) -> dict:
         s[m] = (fh @ fe) / d if d > 0 else np.nan; r = fh - s[m] * fe
         se[m] = np.sqrt((r @ r) / max(len(r) - 1, 1) / d) if d > 0 else np.nan
     lab = lambda q: {P: (round(float(s[3 * q + i]), 3), round(float(se[3 * q + i]), 3)) for i, P in enumerate("XYZ")}
-    res["slopes_1q"] = {f"q{q}": lab(q) for q in range(n)}
-    cx, cy, cz = (s[3 * ctrl + i] for i in range(3)); ex, ey, ez = (se[3 * ctrl + i] for i in range(3))
-    res["control_qubit"] = {"index": ctrl, "X": float(cx), "Y": float(cy), "Z": float(cz),
-                            "XY_below_Z_by_3se": bool((cz - cx) > 3 * np.sqrt(ex ** 2 + ez ** 2) and (cz - cy) > 3 * np.sqrt(ey ** 2 + ez ** 2))}
-    # one-parameter scrambled-qubit fit on the strong observables
+    sl = lambda q, P: (float(s[3 * q + "XYZ".index(P)]), float(se[3 * q + "XYZ".index(P)]))
+    (cx, ex), (cy, ey), (cz, ez) = sl(ctrl, "X"), sl(ctrl, "Y"), sl(ctrl, "Z")
+    control_ok = bool((cz - cx) > 3 * np.hypot(ex, ez) and (cz - cy) > 3 * np.hypot(ey, ez))
+    target_ok = None
+    if tgt < n:
+        (tz, etz), (tx, etx) = sl(tgt, "Z"), sl(tgt, "X"); target_ok = bool((tx - tz) > 3 * np.hypot(etx, etz))
     m_ = B.chain_metrics(F_hw, F_ex, np.array(pre["readout_cal"]), p_meas, obs, 0.25); strong, pred = m_["strong"], m_["pred_meas"]
-    hit = np.array([sick in heisenberg_support(o, n) for o in obs])
+    hit = np.array([sick in heisenberg_support(o, n) for o in obs]); meas_on_sick = np.array([sick in o.qubits for o in obs])
+    hit_not_meas, unhit = strong & hit & ~meas_on_sick, strong & ~hit
+    ratio = float(np.nanmean(s[hit_not_meas]) / np.nanmean(s[unhit])) if hit_not_meas.any() and unhit.any() else None
     from scipy.optimize import minimize_scalar
-    f = lambda d: float(np.nansum((s[strong] - pred[strong] * np.where(hit[strong], 1 - d, 1)) ** 2))
-    d = float(minimize_scalar(f, bounds=(0, 1), method="bounded").x)
-    r0 = float(np.corrcoef(pred[strong], s[strong])[0, 1]); r1 = float(np.corrcoef((pred * np.where(hit, 1 - d, 1))[strong], s[strong])[0, 1])
-    res["scrambled_fit"] = {"d": d, "r_readout": r0, "r_readout_scrambled": r1, "n_strong": int(strong.sum())}
-    verdict = ("VOID BY CRITERION (calibration stale: measured readout does not match the pre-registered pattern)" if not valid else
-               ("CONFIRMED: W_H >= W on the pre-stated metric" if res["spearman"]["WH_same_count"] >= res["spearman"]["W"] - 1e-3 else "NOT CONFIRMED: W_H < W on the pre-stated metric"))
-    res["verdict"] = verdict
+    f = lambda d_: float(np.nansum((s[strong] - pred[strong] * np.where(hit[strong], 1 - d_, 1)) ** 2))
+    dfit = float(minimize_scalar(f, bounds=(0, 1), method="bounded").x)
+    r0 = float(np.corrcoef(pred[strong], s[strong])[0, 1]); r1 = float(np.corrcoef((pred * np.where(hit, 1 - dfit, 1))[strong], s[strong])[0, 1])
+    if not valid:
+        verdict = "VOID BY CRITERION (measured readout does not match the pre-registered pattern: stale calibration)"
+    elif delta > DELTA_MIN and lo > 0:
+        verdict = f"CONFIRMED: Delta = {delta:+.4f} [{lo:+.4f}, {hi:+.4f}] > {DELTA_MIN}"
+    elif hi < 0:
+        verdict = f"NOT CONFIRMED: Delta = {delta:+.4f} [{lo:+.4f}, {hi:+.4f}] < 0"
+    else:
+        verdict = f"NOT EXERCISED: Delta = {delta:+.4f} [{lo:+.4f}, {hi:+.4f}]; no resolvable scrambling on this chain (fitted d = {dfit:.2f})"
+    res = {"tag": tag, "backend": st["backend"], "chain": pre["chain"], "valid_by_criterion": bool(valid),
+           "readout_cal_pct": [round(100 * float(v), 2) for v in pre["readout_cal"]], "readout_meas_pct": [round(100 * float(v), 2) for v in p_meas],
+           "readout_meas_per_job_sick_pct": [round(100 * float(p[sick]), 1) for p in pm],
+           "spearman": S, "delta_WH_minus_W": delta, "delta_bootstrap_95": [lo, hi], "n_bootstrap": len(boots),
+           "n_kept": {"W": len(sel["W"]), "WH_same_count": len(sel["WH_same_count"]), "WH_whole_ties": len(sel["WH_whole_ties"]), "best4": len(best4)},
+           "overlap_W_WH": len(set(sel["W"]) & set(sel["WH_same_count"])), "n_train": int(ntr), "n_test": int(len(Xte)),
+           "slopes_1q": {f"q{q}": lab(q) for q in range(n)},
+           "mechanism": {"control_side_XY_below_Z_3se": control_ok, "target_side_Z_below_X_3se": target_ok,
+                         "hit_vs_unhit_slope_ratio": ratio, "n_hit_not_measured_on_sick": int(hit_not_meas.sum()), "n_unhit": int(unhit.sum())},
+           "secondary_WH_ge_best4": bool(S["WH_same_count"] >= S["best4_qubits"]),
+           "scrambled_fit": {"d": dfit, "r_readout": r0, "r_readout_scrambled": r1, "n_strong": int(strong.sum())}, "verdict": verdict}
     out = RESULTS / f"prospective_{tag}_analysis.json"; json.dump(res, open(out, "w"), indent=1)
-    print(f"\n== prospective test {tag} on {st['backend']} chain {pre['chain']}")
+    print(f"\n== prospective test {tag} on {st['backend']} chain {pre['chain']}  ({ntr} train / {len(Xte)} test points)")
     print(f"   readout calibrated {res['readout_cal_pct']}  measured {res['readout_meas_pct']}  (sick idx {sick} per job {res['readout_meas_per_job_sick_pct']})")
     print(f"   valid by criterion: {valid}")
-    print("   Spearman vs noiseless (same obs): " + "  ".join(f"{k} {v:.3f}" for k, v in res["spearman"].items()))
-    print(f"   kept: {res['n_kept']}  overlap W/W_H {res['overlap_W_WH']}")
-    print(f"   control qubit q{ctrl}: X {cx:.2f}±{ex:.2f}  Y {cy:.2f}±{ey:.2f}  Z {cz:.2f}±{ez:.2f}  -> X,Y below Z by >3 s.e.: {res['control_qubit']['XY_below_Z_by_3se']}")
-    print(f"   scrambled-qubit fit: r {r0:.2f} -> {r1:.2f}, d = {d:.2f} (strong obs {int(strong.sum())})")
+    print("   Spearman vs noiseless (same obs): " + "  ".join(f"{kk} {v:.4f}" for kk, v in S.items()))
+    print(f"   PRIMARY  Delta(W_H - W) = {delta:+.4f}  bootstrap 95 % [{lo:+.4f}, {hi:+.4f}]  (kept {k}, overlap {res['overlap_W_WH']})")
+    print(f"   MECHANISM control q{ctrl}: X {cx:.2f}±{ex:.2f} Y {cy:.2f}±{ey:.2f} Z {cz:.2f}±{ez:.2f} -> {control_ok};  target side q{tgt}: " +
+          (f"Z {tz:.2f}±{etz:.2f} X {tx:.2f}±{etx:.2f} -> {target_ok}" if target_ok is not None else "n/a") + f";  hit/unhit slope ratio {ratio if ratio is None else round(ratio, 3)}")
+    print(f"   SECONDARY W_H >= best-4 qubits: {res['secondary_WH_ge_best4']}   scrambled fit r {r0:.2f} -> {r1:.2f}, d = {dfit:.2f}")
     print(f"   VERDICT: {verdict}\n   saved {out}")
     return res
 
