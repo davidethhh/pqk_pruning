@@ -1,0 +1,17 @@
+\begin{table}[t]
+\caption{Post-hoc test of the extended weight $W'_m = W_m\,G_m$, where $G_m$ multiplies $(1-\epsilon_{qq'})$ over the couplers of the chain that touch a qubit of $O_m$ ($\epsilon_{qq'}$: calibrated two-qubit gate error). Same number of kept observables as $W$; Spearman of the hardware kernel against the noiseless kernel on the same observables; ``overlap'': observables common to the $W$ and the $W'$ selections. No parameter was fitted; $T_2$ is not included because same-day values were not recorded for \ibm{basquecountry}.}\label{tab:wext}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+Chain & coupler errors (\%) & kept & full & $W$ & $W' = W\,G$ & overlap \\
+\midrule
+Marrakesh 6q, best & 0.32--2.61 & 39 & 0.993 & 0.990 & 0.974 & 21 \\
+Marrakesh 6q, worst & 0.18--0.29 & 39 & 0.957 & 0.988 & 0.988 & 39 \\
+Marrakesh 12q, worst & 0.18--2.14 & 159 & 0.913 & 0.990 & 0.965 & 114 \\
+Kingston 12q, best & 0.14--0.58 & 165 & 0.994 & 0.993 & 0.996 & 102 \\
+Kingston 12q, worst & 0.14--2.39 & 159 & 0.593 & 0.853 & 0.891 & 123 \\
+Basquecountry 6q, best & 0.09--0.16 & 39 & 0.997 & 0.996 & 0.996 & 39 \\
+Basquecountry 6q, worst & 0.15--1.37 & 39 & 0.924 & 0.997 & 0.997 & 21 \\
+\botrule
+\end{tabular*}
+\end{table}

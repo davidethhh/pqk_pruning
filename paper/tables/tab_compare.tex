@@ -1,0 +1,16 @@
+\begin{sidewaystable}
+\caption{Simulated comparison of four kernels on Sonar (PCA to 6, 200 training / 100 test points, 5 seeds) under the calibrated readout profiles of real chains, at an equal shot budget of 54\,000 shots per data point (2000 shots $\times$ 27 settings for the PQK; 270 shots for each of the $N_{\rm tr}$ compute--uncompute circuits of a point). Classical: RBF kernel on the same PCA features. Standard deviations over seeds are 3--8 points for all quantum kernels.}\label{tab:compare}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textheight}{@{\extracolsep{\fill}}lccccc cccc@{}}
+\toprule
+ & \multicolumn{5}{c}{test accuracy (\%)} & \multicolumn{4}{c}{Spearman vs noiseless} \\
+Noise profile & classical & fidelity & PQK full & PQK \KW & PQK $W$ & fidelity & PQK full & PQK \KW & PQK $W$ \\
+\midrule
+noiseless & 80.6 & 77.8 & 74.0 & 69.8 & 71.7 & 0.990 & 1.000 & 1.000 & 1.000 \\
+Kingston median & 80.6 & 77.1 & 73.7 & 70.2 & 69.5 & 0.988 & 0.999 & 1.000 & 1.000 \\
+Marrakesh median & 80.6 & 74.6 & 71.7 & 71.7 & 66.0 & 0.980 & 0.993 & 0.996 & 0.999 \\
+Marrakesh p90 & 80.6 & 70.5 & 70.2 & 70.5 & 72.4 & 0.913 & 0.915 & 0.996 & 0.998 \\
+Marrakesh worst & 80.6 & 70.8 & 61.6 & 64.8 & 64.8 & 0.899 & 0.922 & 0.910 & 0.933 \\
+\botrule
+\end{tabular*}
+\end{sidewaystable}

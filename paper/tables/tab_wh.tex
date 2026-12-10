@@ -1,0 +1,17 @@
+\begin{table}[t]
+\caption{Post-hoc comparison of the readout weight $W$ with the Heisenberg-aware weight $W_H$, which applies the calibration readout factor $(1-2p_q)$ of every qubit in the Heisenberg support of an observable (Sect.~\ref{sec:heis}); no fitted parameter. Spearman of the hardware kernel against the noiseless kernel on the kept observables, as in Fig.~\ref{fig:oct}c and Table~\ref{tab:basque}. ``kept'': observables kept by $W$ (whole tie groups); $W_H$ has fewer ties, so its whole-tie set can be slightly larger (``kept$_H$''); the last column keeps exactly the same number as $W$. ``overlap'': observables common to the two selections.}\label{tab:wh}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccc@{}}
+\toprule
+Chain & kept & full & $W$ & $W_H$ & kept$_H$ & overlap & $W_H$ (same count) \\
+\midrule
+Marrakesh 6q, best & 39 & 0.993 & 0.990 & 0.992 & 50 & 16 & 0.996 \\
+Marrakesh 6q, worst & 39 & 0.957 & 0.988 & 0.997 & 45 & 18 & 0.995 \\
+Marrakesh 12q, worst & 159 & 0.913 & 0.990 & 0.974 & 159 & 84 & 0.974 \\
+Kingston 12q, best & 165 & 0.994 & 0.993 & 0.995 & 172 & 55 & 0.996 \\
+Kingston 12q, worst & 159 & 0.593 & 0.853 & 0.967 & 163 & 51 & 0.967 \\
+Basquecountry 6q, best & 39 & 0.997 & 0.996 & 0.997 & 43 & 13 & 0.997 \\
+Basquecountry 6q, worst & 39 & 0.924 & 0.997 & 0.996 & 49 & 20 & 0.996 \\
+\botrule
+\end{tabular*}
+\end{table}

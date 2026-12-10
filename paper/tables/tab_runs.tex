@@ -1,0 +1,19 @@
+\begin{sidewaystable}
+\caption{Hardware runs. Dose: readout profile of the chain expressed as a multiple of the simulated $1\times$ profile ($0.5/0.5/0.5/6/6/6\,\%$); $p_{\max}$: largest single-qubit readout error on the chain from the calibration of the day / measured by the readout-check circuits; circuits per stage are measurement settings $\times$ data points (PQK) or data-point pairs (fidelity kernel); QPU seconds as charged by the provider.}\label{tab:runs}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textheight}{@{\extracolsep{\fill}}lcccccccc c@{}}
+\toprule
+Device, chain & date (2026) & $n$ & points & first$\ldots$last qubit & dose & $p_{\max}$ cal / meas (\%) & circuits & shots & QPU (s) \\
+\midrule
+ibm\_marrakesh, best & 2026-10-21 & 6 & 16 & 77$\ldots$107 & 0.17 & 1.2 / 2.7 & 15$\times$16 & 1000 & 66 \\
+ibm\_marrakesh, worst & 2026-10-21 & 6 & 16 & 89$\ldots$94 & 3.66 & 42.2 / 41.3 & 15$\times$16 & 1000 & 66 \\
+ibm\_marrakesh, worst & 2026-10-21 & 12 & 16 & 83$\ldots$94 & 4.07 & 42.2 / 40.6 & 19$\times$16 & 1000 & 85 \\
+ibm\_kingston, best & 2026-10-21 & 12 & 16 & 7$\ldots$40 & 0.22 & 1.7 / 1.6 & 19$\times$16 & 1000 & 83 \\
+ibm\_kingston, worst & 2026-10-21 & 12 & 16 & 95$\ldots$152 & 4.19 & 33.3 / 45.2 & 19$\times$16 & 1000 & 83 \\
+ibm\_basquecountry, best & 2026-11-16 & 6 & 150 & 85$\ldots$106 & 0.09 & 0.7 / 0.6 & 15$\times$150 & 1000 & 604 \\
+\quad fidelity kernel, best & 2026-11-24 & 6 & 150 & same chain & -- & -- & 9950 & 226 & 629 \\
+ibm\_basquecountry, worst & 2026-11-17 & 6 & 150 & 122$\ldots$145 & 2.58 & 40.8 / 36.6 & 15$\times$150 & 1000 & 604 \\
+\quad fidelity kernel, worst & 2026-11-24 & 6 & 150 & same chain & -- & -- & 9950 & 226 & 629 \\
+\botrule
+\end{tabular*}
+\end{sidewaystable}

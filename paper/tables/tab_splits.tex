@@ -1,0 +1,15 @@
+\begin{table}[t]
+\caption{ibm\_basquecountry: test accuracy over 50 stratified random splits (100/50) of the 150 measured points, KTA re-fitted on every training fold, with the Nadeau--Bengio corrected standard error; flips: mean fraction of test predictions that differ from the noiseless classifier on the same observables.}\label{tab:splits}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{best chain} & \multicolumn{2}{c}{worst chain} \\
+PQK variant & acc.\ (\%) & flips (\%) & acc.\ (\%) & flips (\%) \\
+\midrule
+all observables (153) & 68.4 $\pm$ 4.0 & 1.9 & 70.1 $\pm$ 4.3 & 7.8 \\
+pruned by $W$ (39) & 65.2 $\pm$ 3.6 & 2.9 & 67.0 $\pm$ 3.2 & 3.2 \\
+pruned by \KW{} (39) & 66.7 $\pm$ 4.0 & 2.3 & 69.9 $\pm$ 4.4 & 2.6 \\
+readout-rescaled (153) & 68.3 $\pm$ 4.0 & 1.9 & 69.8 $\pm$ 3.9 & 6.0 \\
+\botrule
+\end{tabular*}
+\end{table}

@@ -1,0 +1,18 @@
+\begin{sidewaystable}
+\caption{Simulation panel (qiskit-aer, readout noise applied as a confusion process to the sampled bit strings): mean over seven datasets (synthetic, Breast Cancer, Wine, Pima, Heart, Sonar, Ionosphere; PCA to 6 features) of Spearman($K_{\rm noisy},K_{\rm exact}$) and SVM test accuracy, for the full observable set and for three selectors keeping 25\,\% (39 of 153). Noise profiles are the calibrated readout errors of real chains on ibm\_kingston, ibm\_marrakesh and ibm\_fez (October 2026) and two synthetic profiles; $p_{\max}$ is the largest readout error in the profile. 3 seeds per cell, 10 for the sim $4\times$, Marrakesh p90 and Marrakesh worst profiles on five datasets. Gate noise (depolarising, Sect.~\ref{sec:noisesim}) is included; the simulated $W$ carries the routing factor described there.}\label{tab:panel}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textheight}{@{\extracolsep{\fill}}lccccccccc c@{}}
+\toprule
+ & & \multicolumn{4}{c}{Spearman vs noiseless} & \multicolumn{5}{c}{test accuracy (\%)} \\
+Profile & $p_{\max}$ (\%) & full & random & $W$ & \KW & full & random & $W$ & \KW & noiseless \\
+\midrule
+simulated $1\times$ & 6.0 & 0.985 & 0.986 & 0.995 & 0.991 & 77.6 & 73.8 & 75.6 & 76.5 & 77.8 \\
+Kingston median & 3.1 & 0.999 & 0.998 & 0.999 & 0.999 & 77.6 & 73.7 & 76.0 & 77.0 & 77.8 \\
+Marrakesh median & 11.5 & 0.993 & 0.991 & 0.999 & 0.997 & 77.8 & 73.9 & 74.6 & 77.9 & 77.8 \\
+Fez worst & 41.7 & 0.942 & 0.860 & 0.999 & 0.999 & 77.2 & 72.7 & 72.1 & 76.2 & 77.8 \\
+Marrakesh p90 & 43.4 & 0.934 & 0.909 & 0.998 & 0.996 & 75.7 & 71.9 & 76.2 & 77.2 & 77.8 \\
+Marrakesh worst & 33.1 & 0.931 & 0.854 & 0.943 & 0.939 & 71.9 & 69.3 & 73.0 & 73.8 & 77.8 \\
+simulated $4\times$ & 24.0 & 0.771 & 0.792 & 0.933 & 0.875 & 73.6 & 70.3 & 75.0 & 75.9 & 77.8 \\
+\botrule
+\end{tabular*}
+\end{sidewaystable}

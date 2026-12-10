@@ -1,0 +1,17 @@
+\begin{table}[t]
+\caption{Where the non-readout attenuation sits. For each chain, ``sick'' is the chain index of the qubit with the largest measured readout error; ``control'' gives the measured slopes of $X$, $Y$, $Z$ on the qubit immediately before it, i.e.\ the control of the CX whose target is the sick qubit; ``hit'' counts the strong observables whose Heisenberg support (Sect.~\ref{sec:heis}) contains the sick qubit. $r$: correlation between measured slopes and the readout prediction over the strong observables, without and with the one-parameter scrambling factor $(1-d)$ on the hit observables; $d$ is fitted per chain.}\label{tab:heis}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccc@{}}
+\toprule
+Chain & sick & $p$ (\%) & control $X/Y/Z$ & hit & $r$ readout & $r$ + scr. & $d$ \\
+\midrule
+Marrakesh 6q, best & 1 & 2.7 & 0.91 / 0.84 / 0.94 & 18/40 & 0.39 & 0.56 & 0.10 \\
+Marrakesh 6q, worst & 5 & 41.3 & 0.42 / 0.35 / 0.92 & 13/40 & 0.95 & 0.99 & 0.47 \\
+Marrakesh 12q, worst & 11 & 40.6 & 0.41 / 0.61 / 0.65 & 14/86 & 0.93 & 0.93 & 0.12 \\
+Kingston 12q, best & 5 & 1.6 & 0.87 / 0.89 / 0.95 & 25/86 & 0.15 & 0.15 & 0.04 \\
+Kingston 12q, worst & 4 & 45.2 & 0.22 / 0.10 / 0.74 & 24/86 & 0.59 & 0.93 & 0.79 \\
+Basquecountry 6q, best & 5 & 0.6 & 0.97 / 0.94 / 0.95 & 14/42 & 0.16 & 0.07 & 0.03 \\
+Basquecountry 6q, worst & 5 & 36.6 & 0.46 / 0.42 / 0.87 & 14/42 & 0.95 & 0.99 & 0.35 \\
+\botrule
+\end{tabular*}
+\end{table}

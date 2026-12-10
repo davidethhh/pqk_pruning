@@ -1,0 +1,27 @@
+\begin{table}[t]
+\caption{ibm\_basquecountry, 100 training / 50 test Sonar points, fixed split. Spearman: rank correlation between the hardware kernel and the noiseless kernel computed on the \emph{same} observables (training block); acc$_{\rm hw}$ (\%): test accuracy of the SVM trained on the hardware kernel; acc$_{\rm exact}$ (\%): the same with the noiseless kernel on the same observables (the cost of pruning alone); decision corr.\ and flips (\%): agreement between the hardware and the noiseless classifier on the 50 test points (the cost of noise alone). Readout-rescaled: features divided by the measured readout product; tensored inversion: exact inverse of the per-qubit confusion matrices applied to every shot (Sect.~\ref{sec:diag}). Noiseless PQK with all 153 observables: 74\,\%. With 50 test points one flip is 2 percentage points and the binomial s.e.\ of an accuracy is $\approx 6$ points.}\label{tab:basque}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+Kernel & obs. & Spearman & acc$_{\rm hw}$ & acc$_{\rm exact}$ & dec.\ corr. & flips \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Best chain [85, 86, 87, 97, 107, 106]}} \\
+PQK, full & 153 & 0.997 & 72 & 74 & 0.996 & 2 \\
+PQK, $W$ & 39 & 0.996 & 74 & 74 & 0.992 & 0 \\
+PQK, \KW & 39 & 0.998 & 74 & 74 & 0.997 & 4 \\
+PQK, readout-rescaled & 153 & 0.997 & 72 & 74 & 0.996 & 2 \\
+PQK, tensored inversion & 153 & 0.998 & 72 & 74 & 0.996 & 2 \\
+fidelity, equal shots & -- & 0.985 & 68 & 72 & 0.970 & 8 \\
+fidelity, tensored inversion & -- & 0.983 & 68 & 72 & 0.969 & 8 \\
+\midrule
+\multicolumn{7}{@{}l}{\emph{Worst chain [122, 123, 136, 143, 144, 145]}} \\
+PQK, full & 153 & 0.924 & 78 & 74 & 0.976 & 12 \\
+PQK, $W$ & 39 & 0.997 & 66 & 68 & 0.993 & 2 \\
+PQK, \KW & 39 & 0.998 & 74 & 72 & 0.998 & 2 \\
+PQK, readout-rescaled & 153 & 0.939 & 78 & 74 & 0.978 & 4 \\
+PQK, tensored inversion & 153 & 0.979 & 76 & 74 & 0.985 & 2 \\
+fidelity, equal shots & -- & 0.926 & 78 & 72 & 0.922 & 18 \\
+fidelity, tensored inversion & -- & 0.901 & 68 & 72 & 0.828 & 16 \\
+\botrule
+\end{tabular*}
+\end{table}

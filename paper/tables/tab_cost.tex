@@ -1,0 +1,13 @@
+\begin{table}[t]
+\caption{Measurement cost for $N = N_{\rm tr} + N_{\rm te} = 100 + 50$ points on 6 qubits (both chains together). The fidelity stages were run with the same total number of shots as the PQK stages (\texttt{fid\_shots = matched}); QPU seconds as charged on ibm\_basquecountry. The 9 settings of the pruned set follow from the greedy set cover restricted to the 39 kept observables and were not run separately on hardware; circuits are for 150 points and QPU seconds are for both chains.}\label{tab:cost}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc@{}}
+\toprule
+Kernel & scaling & circuits & shots & total shots & QPU (s) \\
+\midrule
+PQK, all 153 observables & $15\,N$ & 2\,250 & 1\,000 & 2\,250\,000 & 1208 \\
+PQK, 39 kept observables & $9\,N$ & 1\,350 & 1\,000 & 1\,350\,000 & -- \\
+fidelity kernel & $\binom{N_{\rm tr}}{2}+N_{\rm te}N_{\rm tr}$ & 9\,950 & 226 & 2\,248\,700 & 1258 \\
+\botrule
+\end{tabular*}
+\end{table}

@@ -1,0 +1,27 @@
+\begin{table}[t]
+\caption{Random-pruning control on ibm\_basquecountry: 500 random subsets of 39 observables per family, evaluated exactly like the selectors (Spearman and accuracy against the noiseless kernel on the same observables, fixed split; see also the ``all observables on the best qubits'' rows of Table~\ref{tab:baselines}). ``$\geq W$ / $\geq$ \KW'': fraction of random draws whose Spearman reaches that of the calibration-based selector.}\label{tab:random}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc@{}}
+\toprule
+Selection (39 obs.) & Spearman & max & $\geq W$/$\geq\KW$ (\%) & acc$_{\rm hw}$ & flips \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Best chain}} \\
+all 153 observables & 0.997 & -- & -- & 72 & 2 \\
+$W$ & 0.996 & -- & -- & 74 & 0 \\
+\KW & 0.998 & -- & -- & 74 & 4 \\
+KTA only (no calibration) & 0.998 & -- & -- & 78 & 0 \\
+random, uniform & 0.995 $\pm$ 0.003 & 0.998 & 41.6 / 1.4 & 68 $\pm$ 6 & 4.1 \\
+random, same 1q/2q mix & 0.996 $\pm$ 0.002 & 0.998 & 60.8 / 2.6 & 68 $\pm$ 6 & 3.9 \\
+random, avoid worst qubit & 0.996 $\pm$ 0.002 & 0.998 & 56.4 / 4.2 & 72 $\pm$ 5 & 3.5 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Worst chain}} \\
+all 153 observables & 0.924 & -- & -- & 78 & 12 \\
+$W$ & 0.997 & -- & -- & 66 & 2 \\
+\KW & 0.998 & -- & -- & 74 & 2 \\
+KTA only (no calibration) & 0.944 & -- & -- & 76 & 8 \\
+random, uniform & 0.881 $\pm$ 0.083 & 0.991 & 0.0 / 0.0 & 70 $\pm$ 6 & 9.4 \\
+random, same 1q/2q mix & 0.920 $\pm$ 0.059 & 0.993 & 0.0 / 0.0 & 70 $\pm$ 6 & 8.3 \\
+random, avoid worst qubit & 0.988 $\pm$ 0.008 & 0.998 & 0.8 / 0.0 & 73 $\pm$ 5 & 3.5 \\
+\botrule
+\end{tabular*}
+\end{table}

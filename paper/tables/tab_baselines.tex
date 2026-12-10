@@ -1,0 +1,26 @@
+\begin{table}[t]
+\caption{Selectors compared at the frozen split on \ibm{basquecountry}. ``same'': Spearman of the hardware kernel against the noiseless kernel on the same observables; ``full'': against the noiseless kernel on all 153 observables (the PQK one set out to compute); ``noiseless'': Spearman of the noiseless pruned kernel against the noiseless full kernel, i.e.\ what pruning alone changes. Flips are hardware-vs-noiseless label disagreements on the test set against the same-subset classifier / against the full-set classifier. Settings: greedy set cover over the 27-setting pool, i.e.\ the circuits a run restricted to these observables would need.}\label{tab:baselines}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrcccccc@{}}
+\toprule
+Selector & obs. & sett. & same & full & noiseless & acc$_{\rm hw}$ & acc$_{\rm ex}$ & flips (\%) \\
+\midrule
+\multicolumn{9}{@{}l}{\emph{Best chain}}\\
+all 153 & 153 & 12 & 0.997 & 0.997 & 1.000 & 72 & 74 & 2 / 2 \\
+$W$ (calibration) & 39 & 9 & 0.996 & 0.737 & 0.743 & 74 & 74 & 0 / 20 \\
+$W$ (measured readout) & 42 & 9 & 0.997 & 0.744 & 0.749 & 74 & 76 & 2 / 24 \\
+KTA$\otimes W$ & 39 & 9 & 0.998 & 0.817 & 0.816 & 74 & 74 & 4 / 12 \\
+KTA only & 39 & 9 & 0.998 & 0.777 & 0.776 & 78 & 78 & 0 / 12 \\
+all obs.\ on 4 best qubits & 66 & 9 & 0.996 & 0.821 & 0.821 & 68 & 72 & 4 / 18 \\
+all obs.\ on 3 best qubits & 36 & 9 & 0.996 & 0.735 & 0.742 & 74 & 74 & 0 / 20 \\
+\multicolumn{9}{@{}l}{\emph{Worst chain}}\\
+all 153 & 153 & 12 & 0.924 & 0.924 & 1.000 & 78 & 74 & 12 / 12 \\
+$W$ (calibration) & 39 & 9 & 0.997 & 0.682 & 0.688 & 66 & 68 & 2 / 16 \\
+$W$ (measured readout) & 39 & 9 & 0.997 & 0.673 & 0.680 & 72 & 74 & 2 / 14 \\
+KTA$\otimes W$ & 39 & 9 & 0.998 & 0.714 & 0.721 & 74 & 72 & 2 / 16 \\
+KTA only & 39 & 10 & 0.944 & 0.753 & 0.872 & 76 & 80 & 8 / 10 \\
+all obs.\ on 4 best qubits & 66 & 9 & 0.998 & 0.739 & 0.748 & 76 & 76 & 0 / 18 \\
+all obs.\ on 3 best qubits & 36 & 9 & 0.997 & 0.620 & 0.631 & 72 & 72 & 0 / 18 \\
+\botrule
+\end{tabular*}
+\end{table}
