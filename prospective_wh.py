@@ -41,7 +41,7 @@ from pqk import build_observables, exact_features
 
 RESULTS = Path("results")
 SICK_MIN, CLEAN_MAX, N = 0.20, 0.05, 6
-DEFAULT_BACKENDS = ["ibm_fez", "ibm_marrakesh", "ibm_kingston", "ibm_torino"]
+DEFAULT_BACKENDS = ["ibm_fez", "ibm_marrakesh", "ibm_kingston"]   # Heron r2 only, like the four devices in the paper
 CFG = {"service_name": None, "backend": None, "tag": None, "dataset": "sonar", "n_qubits": N, "n_train": 48, "n_test": 24,
        "shots": 1000, "fid_shots": "matched", "stages": ["pqk_bad"], "max_circuits_per_job": 1000, "budget_minutes": 10.0,
        "keep_fraction": 0.25, "seed": 42, "chains": None, "qpu_safety_factor": 1.5}
