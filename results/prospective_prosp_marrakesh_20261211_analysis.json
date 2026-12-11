@@ -1,0 +1,157 @@
+{
+ "tag": "prosp_marrakesh_20261211",
+ "backend": "ibm_marrakesh",
+ "chain": [
+  126,
+  127,
+  137,
+  147,
+  146,
+  145
+ ],
+ "valid_by_criterion": false,
+ "readout_cal_pct": [
+  0.63,
+  2.54,
+  32.76,
+  0.98,
+  2.0,
+  1.32
+ ],
+ "readout_meas_pct": [
+  13.8,
+  2.05,
+  39.25,
+  0.8,
+  1.6,
+  18.05
+ ],
+ "readout_meas_per_job_sick_pct": [
+  39.2
+ ],
+ "spearman": {
+  "full": 0.8437479030463763,
+  "W": 0.9158280503203485,
+  "WH_same_count": 0.9768721024501618,
+  "WH_whole_ties": 0.9629595459029524,
+  "best4_qubits": 0.9388878235218614,
+  "W_measured_posthoc": 0.9300568524858971,
+  "WH_measured_posthoc": 0.9768721024501618
+ },
+ "delta_WH_minus_W": 0.06104405212981323,
+ "delta_bootstrap_95": [
+  0.03820606341780739,
+  0.08224845497296211
+ ],
+ "n_bootstrap": 1000,
+ "n_kept": {
+  "W": 39,
+  "WH_same_count": 39,
+  "WH_whole_ties": 40,
+  "best4": 66
+ },
+ "overlap_W_WH": 17,
+ "n_train": 56,
+ "n_test": 8,
+ "slopes_1q": {
+  "q0": {
+   "X": [
+    0.657,
+    0.084
+   ],
+   "Y": [
+    0.707,
+    0.043
+   ],
+   "Z": [
+    0.758,
+    0.016
+   ]
+  },
+  "q1": {
+   "X": [
+    0.429,
+    0.023
+   ],
+   "Y": [
+    0.34,
+    0.021
+   ],
+   "Z": [
+    0.766,
+    0.007
+   ]
+  },
+  "q2": {
+   "X": [
+    -0.89,
+    0.606
+   ],
+   "Y": [
+    -0.486,
+    1.0
+   ],
+   "Z": [
+    0.493,
+    0.219
+   ]
+  },
+  "q3": {
+   "X": [
+    0.917,
+    0.018
+   ],
+   "Y": [
+    0.342,
+    0.042
+   ],
+   "Z": [
+    0.355,
+    0.011
+   ]
+  },
+  "q4": {
+   "X": [
+    0.768,
+    0.022
+   ],
+   "Y": [
+    0.221,
+    0.051
+   ],
+   "Z": [
+    0.342,
+    0.024
+   ]
+  },
+  "q5": {
+   "X": [
+    0.743,
+    0.032
+   ],
+   "Y": [
+    0.075,
+    0.113
+   ],
+   "Z": [
+    0.147,
+    0.13
+   ]
+  }
+ },
+ "mechanism": {
+  "control_side_XY_below_Z_3se": true,
+  "target_side_Z_below_X_3se": true,
+  "hit_vs_unhit_slope_ratio": 0.543002683115755,
+  "n_hit_not_measured_on_sick": 12,
+  "n_unhit": 24
+ },
+ "secondary_WH_ge_best4": true,
+ "scrambled_fit": {
+  "d": 0.49664365428875645,
+  "r_readout": 0.6099299117482743,
+  "r_readout_scrambled": 0.9107881243631353,
+  "n_strong": 44
+ },
+ "verdict": "VOID BY CRITERION (measured readout does not match the pre-registered pattern: stale calibration)"
+}

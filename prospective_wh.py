@@ -9,7 +9,9 @@ machinery unchanged (same circuits, settings, chunking, readout-check circuits i
     python prospective_wh.py scan                      # pull today's calibration of the open-plan devices, list every
                                                        #   qualifying chain, pick one by the pre-stated rule
     python prospective_wh.py dry-run                   # whole pipeline on FakeMarrakesh (local), no QPU time
-    python prospective_wh.py freeze --from-scan        # write the pre-registration file and submit (asks YES)
+    python prospective_wh.py preflight                 # rev. 4: run the two readout-check circuits on the candidate chain(s)
+                                                       #   in rule order (about 3 s of QPU each); MATCH or NO MATCH
+    python prospective_wh.py freeze --from-preflight   # write the pre-registration file and submit (asks YES)
     python prospective_wh.py fetch                     # pull finished jobs
     python prospective_wh.py analyze                   # validity criteria, W vs W_H, control-qubit slopes, baselines
 
@@ -18,6 +20,10 @@ that qubit is interior (chain index 1..4), every other qubit is < 5 %, and every
 qualifying chains of all devices scanned, prefer a sick qubit at chain index 2 or 3 (so that observables straddle it
 on both sides), then the smallest largest-non-sick readout error; ties by device order as given on the command line,
 then by qubit tuple.  No chain is ever chosen by hand.
+Rev. 4 additions (written 2026-12-11 after attempt 1 was void; apply to attempt 2 onward): the control qubit (sick-1) must
+have calibrated T2 >= 60 us; the candidate's readout is MEASURED by a pre-flight job of the two check circuits before the
+design is frozen, and the run proceeds only on MATCH; a qubit measured outside the pattern is not retried the same day;
+every attempt is reported.
 
 Pre-stated validity (analyze): the readout-check circuits of the run must confirm the sick qubit at >= 30 % and every
 other chain qubit at < 5 % (mean over jobs).  If not, the run is VOID BY CRITERION (stale calibration) and is
@@ -56,6 +62,11 @@ CFG = {"service_name": None, "backend": None, "tag": None, "dataset": "sonar", "
        "keep_fraction": 0.25, "seed": 42, "chains": None, "qpu_safety_factor": 1.2}   # 64 points x 15 settings + 2 checks = 962 circuits: ONE job
 
 
+CONTROL_T2_MIN_US = 60.0   # rev. 4 (attempt 2 onward): the control qubit (sick-1) must have T2 >= 60 us, so that dephasing of its
+                           #   X/Y cannot mimic the control-side scrambling signature (attempt 1: control T2 = 22 us)
+PREFLIGHT_SHOTS = 1000     # rev. 4: two readout-check circuits run BEFORE the design is frozen (about 3 s of QPU)
+MAX_PREFLIGHTS_PER_CALL = 2
+EXCLUDED = RESULTS / "prospective_excluded_qubits.json"   # qubits measured outside the pattern today; never retried the same day
 DELTA_MIN = 0.01        # pre-stated: CONFIRMED needs Spearman(W_H) - Spearman(W) > DELTA_MIN and bootstrap 2.5 % bound > 0
 N_BOOT = 1000
 
@@ -130,7 +141,7 @@ def scan(backends: list[str], service_name: str | None, from_json: list[str] | N
             except Exception as e:
                 print(f"   {name}: not available to this account ({str(e)[:60]})"); continue
             cal = dump_calibration(b); cals.append(cal)
-            RESULTS.mkdir(exist_ok=True); json.dump(cal, open(RESULTS / f"calibration_{b.name}.json", "w"), indent=1)
+            RESULTS.mkdir(exist_ok=True); json.dump(cal, open(RESULTS / f"calibration_{b.name}_{cal['pulled_at'][:10]}.json", "w"), indent=1)   # dated: the October dumps used by the paper are never overwritten
             print(f"   {name}: calibration pulled {cal['pulled_at'][:16]} UTC, {b.num_qubits} qubits")
     order = {name: i for i, name in enumerate(backends)}
     cands = [q for cal in cals for q in qualifying(cal)]
@@ -150,6 +161,126 @@ def scan(backends: list[str], service_name: str | None, from_json: list[str] | N
         print("   no chain qualifies today; do not run. Try again tomorrow (the rule must not be relaxed).")
     json.dump(out, open(RESULTS / "prospective_scan_latest.json", "w"), indent=1)
     return out
+
+
+# ---------------------------------------------------------------- pre-flight (rev. 4)
+def today_utc() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def load_excluded() -> dict:
+    """{backend: {qubit(str): {"measured": p, "when": iso, "source": tag}}} -- only entries from today count."""
+    d = json.load(open(EXCLUDED)) if EXCLUDED.exists() else {}
+    return {b: {q: e for q, e in qs.items() if e["when"][:10] == today_utc()} for b, qs in d.items()}
+
+
+def exclude(backend: str, qubits: dict[int, float], source: str) -> None:
+    d = json.load(open(EXCLUDED)) if EXCLUDED.exists() else {}
+    d.setdefault(backend, {}).update({str(q): {"measured": float(p), "when": datetime.now(timezone.utc).isoformat(), "source": source} for q, p in qubits.items()})
+    RESULTS.mkdir(exist_ok=True); json.dump(d, open(EXCLUDED, "w"), indent=1)
+
+
+def violating(p_meas: np.ndarray, sick: int) -> dict[int, float]:
+    """Chain indices whose measured readout breaks the pre-stated pattern (sick >= SICK_MIN, others < CLEAN_MAX)."""
+    bad = {i: float(v) for i, v in enumerate(p_meas) if i != sick and v >= CLEAN_MAX}
+    if p_meas[sick] < SICK_MIN:
+        bad[sick] = float(p_meas[sick])
+    return bad
+
+
+def exclusions_from_void_runs(backend_name: str) -> dict[int, float]:
+    """Qubits of today's VOID runs on this backend whose measured readout broke the pattern (e.g. attempt 1)."""
+    out = {}
+    for f in sorted(RESULTS.glob("prospective_*_analysis.json")):
+        a = json.load(open(f))
+        if a.get("backend") != backend_name or a.get("valid_by_criterion", True):
+            continue
+        sp = B.state_path(dict(CFG, tag=a["tag"]))
+        if not sp.exists():
+            continue
+        st = json.load(open(sp))
+        when = (st.get("prereg", {}).get("written_at") or "")[:10]
+        if when != today_utc():
+            continue
+        p = np.array(a["readout_meas_pct"]) / 100; sick = int(np.argmax(np.array(a["readout_cal_pct"])))
+        out.update({a["chain"][i]: v for i, v in violating(p, sick).items()})
+    return out
+
+
+def check_circuits(n: int):
+    from qiskit import QuantumCircuit
+    zeros = QuantumCircuit(n, n); zeros.measure(range(n), range(n))
+    ones = QuantumCircuit(n, n); ones.x(range(n)); ones.measure(range(n), range(n))
+    return [zeros, ones]
+
+
+def measure_readout(backend, chain: list[int], shots: int) -> tuple[np.ndarray, str, dict]:
+    """Run the two readout-check circuits on the chain (job mode, not batch) and return the per-qubit error, job id, counts."""
+    from qiskit_ibm_runtime import SamplerV2
+    circs = B.transpile_to(backend, check_circuits(len(chain)), chain)
+    job = SamplerV2(mode=backend).run(circs, shots=shots)
+    res = job.result(); cnts = [r.data.c.get_counts() for r in res]
+    jid = getattr(job, "job_id", lambda: "local")(); jid = jid if isinstance(jid, str) else "local"
+    return B.readout_from_counts(cnts, len(chain)), jid, {"zeros": cnts[0], "ones": cnts[1]}
+
+
+def preflight(service_name: str | None, max_jobs: int, dry: bool = False, dry_chain: list[int] | None = None) -> dict | None:
+    """Rev. 4, attempt 2 onward.  Walk today's scan candidates in the pre-stated order; skip any chain that contains a qubit
+    measured outside the pattern today, or whose control qubit (sick-1) has T2 < CONTROL_T2_MIN_US; for the first remaining
+    chain run the two readout-check circuits NOW.  MATCH if the measured readout satisfies the validity pattern; then
+    `freeze --from-preflight` may submit.  NO MATCH excludes the violating qubits for the day and moves to the next chain,
+    at most `max_jobs` check jobs per call (each about 3 s of QPU).  Nothing here touches the design or the selections."""
+    if dry:
+        from qiskit_ibm_runtime.fake_provider import FakeMarrakesh
+        backend_of = {"FakeMarrakesh": FakeMarrakesh()}; svc = None
+        cands = [{"backend": "FakeMarrakesh", "chain": list(dry_chain), "sick_index": 2, "t2_us": [100.0] * N, "readout": [0.0] * N}]
+        rem, need_run, need_pf = 1e9, 0.0, 0.0
+    else:
+        scanp = RESULTS / "prospective_scan_latest.json"
+        sc = json.load(open(scanp))
+        if sc["scanned_at"][:10] != today_utc():
+            raise SystemExit("   the latest scan is not from today; run `scan` first")
+        cands = sc["candidates"]; svc = connect(service_name); backend_of = {}
+        need_run = B.estimate_seconds((CFG["n_train"] + CFG["n_test"]) * 15 + 2, CFG["shots"], CFG["max_circuits_per_job"], CFG["qpu_safety_factor"])
+        need_pf = B.estimate_seconds(2, PREFLIGHT_SHOTS, 1000, CFG["qpu_safety_factor"])
+        rem = remaining_open_plan_seconds(svc)
+        if rem is None:
+            rem = float(input(f"   type the remaining QPU seconds of your plan from the dashboard: ").strip())
+        print(f"   allowance {rem:.0f} s; the run needs {need_run:.0f} s, each pre-flight about {need_pf:.0f} s")
+    excl = load_excluded(); tried = 0
+    for q in cands:
+        bname, chain, sick = q["backend"], list(q["chain"]), int(q["sick_index"])
+        if bname not in backend_of and not dry:
+            backend_of[bname] = svc.backend(bname)
+            for pq, v in exclusions_from_void_runs(bname).items():
+                excl.setdefault(bname, {})[str(pq)] = {"measured": v, "source": "void run", "when": today_utc()}
+        hit = [pq for pq in chain if str(pq) in excl.get(bname, {})]
+        if hit:
+            print(f"   skip {bname} {chain}: qubit(s) {hit} measured outside the pattern today"); continue
+        t2c = q["t2_us"][sick - 1]
+        if t2c is None or t2c < CONTROL_T2_MIN_US:
+            print(f"   skip {bname} {chain}: control qubit {chain[sick-1]} T2 = {t2c if t2c is None else round(t2c)} us < {CONTROL_T2_MIN_US:.0f}"); continue
+        if tried >= max_jobs:
+            print(f"   {max_jobs} pre-flight job(s) already run in this call; stopping to protect the allowance"); break
+        if rem - need_pf < need_run:
+            raise SystemExit("   refused: a pre-flight would leave less allowance than the run needs")
+        print(f"== pre-flight {tried+1}: {bname} {chain}  calibrated {[f'{100*v:.1f}' for v in q['readout']]}%  control T2 {round(t2c)} us")
+        p_meas, jid, cnts = measure_readout(backend_of[bname], chain, PREFLIGHT_SHOTS); tried += 1
+        bad = violating(p_meas, sick); matched = not bad
+        rec = {"when": datetime.now(timezone.utc).isoformat(), "backend": bname, "chain": chain, "sick_index": sick, "control_t2_us": t2c,
+               "readout_cal": q["readout"], "readout_meas": p_meas.tolist(), "shots": PREFLIGHT_SHOTS, "job_id": jid, "counts": cnts,
+               "matched": matched, "violating": {chain[i]: v for i, v in bad.items()}, "rule": {"sick_min": SICK_MIN, "clean_max": CLEAN_MAX, "control_t2_min_us": CONTROL_T2_MIN_US}}
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        RESULTS.mkdir(exist_ok=True); json.dump(rec, open(RESULTS / f"prospective_preflight_{stamp}.json", "w"), indent=1)
+        json.dump(rec, open(RESULTS / "prospective_preflight_latest.json", "w"), indent=1)
+        print(f"   measured {[f'{100*v:.1f}' for v in p_meas]}%  -> {'MATCH' if matched else 'NO MATCH'}  (job {jid})")
+        if matched:
+            print(f"   next: python prospective_wh.py freeze --from-preflight"); return rec
+        if not dry:
+            exclude(bname, {chain[i]: v for i, v in bad.items()}, f"preflight {jid}")
+        rem -= need_pf
+    print("   no chain passed pre-flight today; do not run. Scan again tomorrow.")
+    return None
 
 
 # ---------------------------------------------------------------- freeze + submit
@@ -182,14 +313,14 @@ def file_hashes() -> dict:
     return {f: hashlib.sha1(open(f, "rb").read()).hexdigest()[:12] for f in ("prospective_wh.py", "basque_experiment.py", "pqk.py", "calibration_scan.py", "dataset_loader.py", "data/sonar.csv") if Path(f).exists()}
 
 
-def freeze(backend_name: str, chain: list[int], service_name: str | None, dry: bool, tag: str | None) -> None:
+def freeze(backend_name: str, chain: list[int], service_name: str | None, dry: bool, tag: str | None, preflight_rec: dict | None = None) -> None:
     obs = build_observables(N)
     if dry:
         from qiskit_ibm_runtime.fake_provider import FakeMarrakesh
         backend, svc = FakeMarrakesh(), None
     else:
         svc = connect(service_name); backend = svc.backend(backend_name)
-    tag = tag or f"{'dry_' if dry else ''}prosp_{backend.name.replace('ibm_', '')}_{datetime.now(timezone.utc).strftime('%Y%m%d')}"
+    tag = tag or f"{'dry_' if dry else ''}prosp_{backend.name.replace('ibm_', '')}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M')}"   # rev. 4: time in the tag, so a second attempt never resumes the first
     cfg = dict(CFG, service_name=service_name, backend=backend.name, tag=tag, chains={"good": list(chain), "bad": list(chain)})
     spath = B.state_path(cfg)
     if spath.exists() and "X_train" in json.load(open(spath)):
@@ -230,6 +361,19 @@ def freeze(backend_name: str, chain: list[int], service_name: str | None, dry: b
               "code_hashes": file_hashes(), "config": cfg}
     qual = qualifying(cal); ok = any(q["chain"] == list(chain) for q in qual)
     prereg["chain_qualifies_at_freeze"] = ok
+    previous = sorted(f.name[len("prospective_"):-len("_analysis.json")] for f in RESULTS.glob("prospective_*_analysis.json") if not f.name.startswith("prospective_dry"))
+    prereg["attempt"] = len(previous) + 1; prereg["previous_attempts"] = previous
+    prereg["rule_rev"] = 4
+    prereg["rule_additions_rev4"] = {"written": "2026-12-11, after attempt 1 was VOID BY CRITERION (two background qubits drifted from 0.6/1.3 % to 14/18 % within 100 min of calibration)",
+                                     "preflight": f"the two readout-check circuits are run on the candidate chain before the design is frozen ({PREFLIGHT_SHOTS} shots); the run proceeds only if they satisfy the validity pattern",
+                                     "control_t2": f"the control qubit (chain index sick-1) must have calibrated T2 >= {CONTROL_T2_MIN_US:.0f} us, so that dephasing cannot mimic the control-side signature",
+                                     "exclusion": "a qubit measured outside the pattern on a given day (pre-flight or void run) is not retried that day",
+                                     "reporting": "every attempt, void or not, is reported (void attempts in Supplementary Information)"}
+    if not dry:
+        pf = preflight_rec
+        if pf is None or not pf.get("matched") or pf["backend"] != backend.name or list(pf["chain"]) != list(chain) or pf["when"][:10] != today_utc():
+            print("   !! no matching pre-flight for this chain today; run `preflight` first (rev. 4 rule)"); return
+        prereg["preflight"] = pf
     if not ok and not dry:
         print("   !! this chain does NOT satisfy the pre-stated rule with the calibration just pulled; refusing to submit")
         print(f"   readout today {[f'{100*v:.1f}' for v in p_cal]}%  2q {[f'{100*v:.2f}' for v in prof['two_qubit']]}%"); return
@@ -306,6 +450,8 @@ def analyze(tag: str) -> dict:
     r0 = float(np.corrcoef(pred[strong], s[strong])[0, 1]); r1 = float(np.corrcoef((pred * np.where(hit, 1 - dfit, 1))[strong], s[strong])[0, 1])
     if not valid:
         verdict = "VOID BY CRITERION (measured readout does not match the pre-registered pattern: stale calibration)"
+        if not st.get("dry_run") and (pre.get("written_at") or "")[:10] == today_utc():
+            exclude(st["backend"], {pre["chain"][i]: v for i, v in violating(p_meas, sick).items()}, f"void run {tag}")
     elif delta > DELTA_MIN and lo > 0:
         verdict = f"CONFIRMED: Delta = {delta:+.4f} [{lo:+.4f}, {hi:+.4f}] > {DELTA_MIN}"
     elif hi < 0:
@@ -338,20 +484,31 @@ def analyze(tag: str) -> dict:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["scan", "dry-run", "freeze", "fetch", "analyze"])
+    ap.add_argument("mode", choices=["scan", "preflight", "dry-run", "freeze", "fetch", "analyze"])
     ap.add_argument("--backends", nargs="*", default=DEFAULT_BACKENDS)
     ap.add_argument("--service-name", default=None, help="QiskitRuntimeService(name=...); default: the saved default account")
     ap.add_argument("--from-json", nargs="*", default=None, help="scan saved calibration dumps instead of pulling")
-    ap.add_argument("--from-scan", action="store_true", help="freeze: take backend and chain from results/prospective_scan_latest.json")
+    ap.add_argument("--from-scan", action="store_true", help="freeze: take backend and chain from results/prospective_scan_latest.json (rev. 4: still needs a matching pre-flight)")
+    ap.add_argument("--from-preflight", action="store_true", help="freeze: take backend and chain from results/prospective_preflight_latest.json (must be MATCH, today)")
+    ap.add_argument("--max-preflights", type=int, default=MAX_PREFLIGHTS_PER_CALL)
     ap.add_argument("--backend", default=None); ap.add_argument("--chain", default=None, help="comma-separated physical qubits")
     ap.add_argument("--tag", default=None)
     a = ap.parse_args()
     if a.mode == "scan":
         scan(a.backends, a.service_name, a.from_json)
+    elif a.mode == "preflight":
+        preflight(a.service_name, a.max_preflights)
     elif a.mode == "dry-run":
-        freeze("FakeMarrakesh", [int(x) for x in (a.chain or "89,90,91,92,93,94").split(",")], None, dry=True, tag=a.tag)
+        ch = [int(x) for x in (a.chain or "89,90,91,92,93,94").split(",")]
+        rec = preflight(None, 1, dry=True, dry_chain=ch)          # exercises the pre-flight path on the fake backend
+        freeze("FakeMarrakesh", ch, None, dry=True, tag=a.tag, preflight_rec=rec)
     elif a.mode == "freeze":
-        if a.from_scan:
+        pf = json.load(open(RESULTS / "prospective_preflight_latest.json")) if (RESULTS / "prospective_preflight_latest.json").exists() else None
+        if a.from_preflight:
+            if pf is None or not pf.get("matched"):
+                raise SystemExit("the latest pre-flight did not MATCH; do not run")
+            backend, chain = pf["backend"], pf["chain"]
+        elif a.from_scan:
             ch = json.load(open(RESULTS / "prospective_scan_latest.json"))["chosen"]
             if ch is None:
                 raise SystemExit("the latest scan found no qualifying chain; do not run")
@@ -360,7 +517,7 @@ if __name__ == "__main__":
             if not (a.backend and a.chain):
                 raise SystemExit("give --from-scan or --backend and --chain")
             backend, chain = a.backend, [int(x) for x in a.chain.split(",")]
-        freeze(backend, chain, a.service_name, dry=False, tag=a.tag)
+        freeze(backend, chain, a.service_name, dry=False, tag=a.tag, preflight_rec=pf)
     elif a.mode == "fetch":
         if not a.tag:
             raise SystemExit("give --tag (printed by freeze)")
