@@ -59,7 +59,9 @@ SICK_MIN, CLEAN_MAX, N = 0.30, 0.05, 6          # 0.30: calibrated 21 % qubits m
 DEFAULT_BACKENDS = ["ibm_fez", "ibm_marrakesh", "ibm_kingston"]   # Heron r2 only, like the four devices in the paper
 CFG = {"service_name": None, "backend": None, "tag": None, "dataset": "sonar", "n_qubits": N, "n_train": 56, "n_test": 8,
        "shots": 1000, "fid_shots": "matched", "stages": ["pqk_bad"], "max_circuits_per_job": 1000, "budget_minutes": 10.0,
-       "keep_fraction": 0.25, "seed": 42, "chains": None, "qpu_safety_factor": 1.2}   # 64 points x 15 settings + 2 checks = 962 circuits: ONE job
+       "keep_fraction": 0.25, "seed": 42, "chains": None, "qpu_safety_factor": 1.1}   # 64 points x 15 settings + 2 checks = 962 circuits: ONE job
+# qpu_safety_factor 1.2 -> 1.1 on 2026-12-12: attempt 1 (identical job) cost 264 s against an estimate of 267 s, so the factor now has an
+# empirical basis; it is a budget guard only and has no effect on what is measured or how it is judged.
 
 
 CONTROL_T2_MIN_US = 60.0   # rev. 4 (attempt 2 onward): the control qubit (sick-1) must have T2 >= 60 us, so that dephasing of its
@@ -169,14 +171,31 @@ def today_utc() -> str:
 
 
 def load_excluded() -> dict:
-    """{backend: {qubit(str): {"measured": p, "when": iso, "source": tag}}} -- only entries from today count."""
+    """{backend: {qubit(str): {"measured": p, "calibrated": p_cal, "when": iso, "source": tag}}}.
+    Rev. 4.1 (2026-12-12): an entry stays in force while the qubit's calibrated readout value is unchanged (i.e. until IBM
+    re-measures it), and at most 7 days; entries without a stored calibrated value (rev. 4) count for their day only."""
     d = json.load(open(EXCLUDED)) if EXCLUDED.exists() else {}
-    return {b: {q: e for q, e in qs.items() if e["when"][:10] == today_utc()} for b, qs in d.items()}
+    now = datetime.now(timezone.utc)
+    out = {}
+    for b, qs in d.items():
+        for q, e in qs.items():
+            age_days = (now - datetime.fromisoformat(e["when"])).days
+            if ("calibrated" in e and age_days < 7) or e["when"][:10] == today_utc():
+                out.setdefault(b, {})[q] = e
+    return out
 
 
-def exclude(backend: str, qubits: dict[int, float], source: str) -> None:
+def still_excluded(entry: dict, calibrated_now: float) -> bool:
+    """An exclusion lapses once the calibrated value for that qubit has changed (the table was refreshed)."""
+    if "calibrated" not in entry:
+        return True                                   # rev. 4 entries: same-day only, already filtered by load_excluded
+    return abs(float(entry["calibrated"]) - float(calibrated_now)) < 5e-4
+
+
+def exclude(backend: str, qubits: dict[int, float], source: str, calibrated: dict[int, float] | None = None) -> None:
     d = json.load(open(EXCLUDED)) if EXCLUDED.exists() else {}
-    d.setdefault(backend, {}).update({str(q): {"measured": float(p), "when": datetime.now(timezone.utc).isoformat(), "source": source} for q, p in qubits.items()})
+    d.setdefault(backend, {}).update({str(q): {"measured": float(p), "calibrated": None if calibrated is None else float(calibrated[q]),
+                                               "when": datetime.now(timezone.utc).isoformat(), "source": source} for q, p in qubits.items()})
     RESULTS.mkdir(exist_ok=True); json.dump(d, open(EXCLUDED, "w"), indent=1)
 
 
@@ -203,7 +222,7 @@ def exclusions_from_void_runs(backend_name: str) -> dict[int, float]:
         if when != today_utc():
             continue
         p = np.array(a["readout_meas_pct"]) / 100; sick = int(np.argmax(np.array(a["readout_cal_pct"])))
-        out.update({a["chain"][i]: v for i, v in violating(p, sick).items()})
+        out.update({a["chain"][i]: (v, a["readout_cal_pct"][i] / 100) for i, v in violating(p, sick).items()})
     return out
 
 
@@ -252,9 +271,10 @@ def preflight(service_name: str | None, max_jobs: int, dry: bool = False, dry_ch
         bname, chain, sick = q["backend"], list(q["chain"]), int(q["sick_index"])
         if bname not in backend_of and not dry:
             backend_of[bname] = svc.backend(bname)
-            for pq, v in exclusions_from_void_runs(bname).items():
-                excl.setdefault(bname, {})[str(pq)] = {"measured": v, "source": "void run", "when": today_utc()}
-        hit = [pq for pq in chain if str(pq) in excl.get(bname, {})]
+            for pq, (v, pc) in exclusions_from_void_runs(bname).items():
+                if (bname not in excl) or (str(pq) not in excl[bname]):
+                    excl.setdefault(bname, {})[str(pq)] = {"measured": v, "calibrated": pc, "source": "void run", "when": datetime.now(timezone.utc).isoformat()}
+        hit = [pq for i, pq in enumerate(chain) if str(pq) in excl.get(bname, {}) and still_excluded(excl[bname][str(pq)], q["readout"][i])]
         if hit:
             print(f"   skip {bname} {chain}: qubit(s) {hit} measured outside the pattern today"); continue
         t2c = q["t2_us"][sick - 1]
@@ -277,7 +297,7 @@ def preflight(service_name: str | None, max_jobs: int, dry: bool = False, dry_ch
         if matched:
             print(f"   next: python prospective_wh.py freeze --from-preflight"); return rec
         if not dry:
-            exclude(bname, {chain[i]: v for i, v in bad.items()}, f"preflight {jid}")
+            exclude(bname, {chain[i]: v for i, v in bad.items()}, f"preflight {jid}", calibrated={chain[i]: q["readout"][i] for i in bad})
         rem -= need_pf
     print("   no chain passed pre-flight today; do not run. Scan again tomorrow.")
     return None
@@ -363,11 +383,11 @@ def freeze(backend_name: str, chain: list[int], service_name: str | None, dry: b
     prereg["chain_qualifies_at_freeze"] = ok
     previous = sorted(f.name[len("prospective_"):-len("_analysis.json")] for f in RESULTS.glob("prospective_*_analysis.json") if not f.name.startswith("prospective_dry"))
     prereg["attempt"] = len(previous) + 1; prereg["previous_attempts"] = previous
-    prereg["rule_rev"] = 4
+    prereg["rule_rev"] = 4.1
     prereg["rule_additions_rev4"] = {"written": "2026-12-11, after attempt 1 was VOID BY CRITERION (two background qubits drifted from 0.6/1.3 % to 14/18 % within 100 min of calibration)",
                                      "preflight": f"the two readout-check circuits are run on the candidate chain before the design is frozen ({PREFLIGHT_SHOTS} shots); the run proceeds only if they satisfy the validity pattern",
                                      "control_t2": f"the control qubit (chain index sick-1) must have calibrated T2 >= {CONTROL_T2_MIN_US:.0f} us, so that dephasing cannot mimic the control-side signature",
-                                     "exclusion": "a qubit measured outside the pattern on a given day (pre-flight or void run) is not retried that day",
+                                     "exclusion": "a qubit measured outside the pattern (pre-flight or void run) is not retried until IBM's calibrated value for it changes (rev. 4.1, 2026-12-12; at most 7 days)",
                                      "reporting": "every attempt, void or not, is reported (void attempts in Supplementary Information)"}
     if not dry:
         pf = preflight_rec
@@ -451,7 +471,8 @@ def analyze(tag: str) -> dict:
     if not valid:
         verdict = "VOID BY CRITERION (measured readout does not match the pre-registered pattern: stale calibration)"
         if not st.get("dry_run") and (pre.get("written_at") or "")[:10] == today_utc():
-            exclude(st["backend"], {pre["chain"][i]: v for i, v in violating(p_meas, sick).items()}, f"void run {tag}")
+            exclude(st["backend"], {pre["chain"][i]: v for i, v in violating(p_meas, sick).items()}, f"void run {tag}",
+                    calibrated={pre["chain"][i]: pre["readout_cal"][i] for i in violating(p_meas, sick)})
     elif delta > DELTA_MIN and lo > 0:
         verdict = f"CONFIRMED: Delta = {delta:+.4f} [{lo:+.4f}, {hi:+.4f}] > {DELTA_MIN}"
     elif hi < 0:
