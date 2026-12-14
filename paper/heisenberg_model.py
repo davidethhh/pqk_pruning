@@ -67,7 +67,7 @@ for k, l in lab.items():
     cs = f"{c[0]:.2f} / {c[1]:.2f} / {c[2]:.2f}" if c else "--"
     rows.append(f"{l} & {r['sick']} & {r['sick_readout_pct']:.1f} & {cs} & {r['n_strong_hit']}/{r['n_strong']} & {r['r_readout']:.2f} & {r['r_readout_scrambled']:.2f} & {r['d']:.2f} \\\\")
 open("paper/tables/tab_heis.tex", "w").write(r"""\begin{table}[t]
-\caption{Where the non-readout attenuation sits. For each chain, ``sick'' is the chain index of the qubit with the largest measured readout error; ``control'' gives the measured slopes of $X$, $Y$, $Z$ on the qubit immediately before it, i.e.\ the control of the CX whose target is the sick qubit; ``hit'' counts the strong observables whose Heisenberg support (Sect.~\ref{sec:heis}) contains the sick qubit. $r$: correlation between measured slopes and the readout prediction over the strong observables, without and with the one-parameter scrambling factor $(1-d)$ on the hit observables; $d$ is fitted per chain.}\label{tab:heis}
+\caption{Where the non-readout attenuation sits. For each chain, ``sick'' is the chain index of the qubit with the largest measured readout error; ``control'' gives the measured slopes of $X$, $Y$, $Z$ on the qubit immediately before it, i.e.\ the control of the CX whose target is the sick qubit; ``hit'' counts the strong observables whose Heisenberg support (Results of the main text) contains the sick qubit. $r$: correlation between measured slopes and the readout prediction over the strong observables, without and with the one-parameter scrambling factor $(1-d)$ on the hit observables; $d$ is fitted per chain.}\label{tab:heis}
 \scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccc@{}}
 \toprule
@@ -128,7 +128,7 @@ for k, l in lab.items():
     r = sel[k]
     rows.append(f"{l} & {r['n_kept']} & {r['spearman_full']:.3f} & {r['spearman_W']:.3f} & {r['spearman_WH_cal']:.3f} & {r['n_kept_cal']} & {r['overlap_cal']} & {r['spearman_WH_cal_exactk']:.3f} \\\\")
 open("paper/tables/tab_wh.tex", "w").write(r"""\begin{table}[t]
-\caption{Post-hoc comparison of the readout weight $W$ with the Heisenberg-aware weight $W_H$, which applies the calibration readout factor $(1-2p_q)$ of every qubit in the Heisenberg support of an observable (Sect.~\ref{sec:heis}); no fitted parameter. Spearman of the hardware kernel against the noiseless kernel on the kept observables, as in Fig.~\ref{fig:oct}c and Table~\ref{tab:basque}. ``kept'': observables kept by $W$ (whole tie groups); $W_H$ has fewer ties, so its whole-tie set can be slightly larger (``kept$_H$''); the last column keeps exactly the same number as $W$. ``overlap'': observables common to the two selections.}\label{tab:wh}
+\caption{Post-hoc comparison of the readout weight $W$ with the Heisenberg-aware weight $W_H$, which applies the calibration readout factor $(1-2p_q)$ of every qubit in the Heisenberg support of an observable (Results of the main text); no fitted parameter. Spearman of the hardware kernel against the noiseless kernel on the kept observables, as in main-text Fig.~\ref{fig:oct}c and Table~\ref{tab:basque}. ``kept'': observables kept by $W$ (whole tie groups); $W_H$ has fewer ties, so its whole-tie set can be slightly larger (``kept$_H$''); the last column keeps exactly the same number as $W$. ``overlap'': observables common to the two selections.}\label{tab:wh}
 \scriptsize\setlength{\tabcolsep}{3pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccc@{}}
 \toprule

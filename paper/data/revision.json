@@ -522,5 +522,16 @@
   "sd": 0.002371595174215846,
   "frac_ge_W": 0.328,
   "W": 0.9972498834803449
+ },
+ "kta_vs_corr2": {
+  "note": "Spearman between the per-observable KTA ranking and the squared feature-label correlation on the training fold; gamma = median heuristic of the full hardware feature matrix (Methods, Selectors)",
+  "good": {
+   "gamma_hw_full": 0.0889817463099822,
+   "spearman_kta_vs_corr2": 0.9958318255531877
+  },
+  "bad": {
+   "gamma_hw_full": 0.12929826503396796,
+   "spearman_kta_vs_corr2": 0.9965790143808719
+  }
  }
 }

@@ -143,7 +143,7 @@ def fig4():
     m, obs, ch, bk = october_chain("results/hw_kingston12.json", "bad"); scatter_att(ax2, m, obs, "Kingston, 12 qubits\nworst chain", m["attenuation"]["corr_pred_meas"])
     runs = [("marrakesh6", "good", "Marr.\n6q\nbest"), ("marrakesh6", "bad", "Marr.\n6q\nworst"), ("marrakesh12", "bad", "Marr.\n12q\nworst"), ("kingston12", "good", "King.\n12q\nbest"), ("kingston12", "bad", "King.\n12q\nworst")]
     xk = np.arange(len(runs)); wd = 0.26
-    for off, key, lab, col in ((-wd, "pqk_full", "full", C["full"]), (0, "pqk_pruned_W", "pruned W 25 %", C["W"]), (wd, "pqk_mitigated", "mitigated", C["mit"])):
+    for off, key, lab, col in ((-wd, "pqk_full", "full", C["full"]), (0, "pqk_pruned_W", "pruned W 25 %", C["W"]), (wd, "pqk_mitigated", "readout rescaled", C["mit"])):
         ax3.bar(xk + off, [oc[t]["chains"][c]["spearman"][key] for t, c, _ in runs], wd, color=col, label=lab)
     ax3.set_xticks(xk); ax3.set_xticklabels([l for _, _, l in runs], fontsize=6.3); ax3.set_ylim(0, 1.02); ax3.set_ylabel("Spearman($K_{\\rm hw}$, $K_{\\rm exact}$)"); ax3.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.22), ncol=3, fontsize=6.3); ax3.set_title(" ")
     for ax, s in zip((ax1, ax2, ax3), "abc"): panel_label(ax, s)
@@ -171,7 +171,7 @@ def fig5(st):
             for off, P, col in ((-wd, "X", "#1f77b4"), (0, "Y", "#2ca02c"), (wd, "Z", "#d62728")):
                 ax3.bar(q + off, [sl1[f"{P}{i}"] for i in q], wd, yerr=[se1[f"{P}{i}"] for i in q], color=col, capsize=1.5, error_kw=dict(lw=0.6), label=f"$\\langle {P}_q\\rangle$ slope")
             ax3.plot(q, [1 - 2 * p for p in p_meas], "k_", ms=14, mew=1.4, label="$1-2p_q$ (readout)")
-            ax3.set_xticks(q); ax3.set_xticklabels([f"q{i}\n({c})" for i, c in enumerate(st["chains"]["bad"]["chain"])], fontsize=6.3); ax3.set_ylim(0, 1.1)
+            ax3.set_xticks(q); ax3.set_xticklabels([f"q{i}\n{c}" for i, c in enumerate(st["chains"]["bad"]["chain"])], fontsize=6.3); ax3.set_ylim(0, 1.1)
             ax3.set_ylabel("single-qubit attenuation"); ax3.set_title(" "); ax3.legend(frameon=False, fontsize=6, loc="upper center", bbox_to_anchor=(0.5, 1.25), ncol=2)
     axs[0].set_ylabel("measured attenuation $\\hat a_m$"); axs[0].legend(frameon=False, loc="lower right")
     for ax, s in zip(axs, "abc"): panel_label(ax, s)
@@ -180,7 +180,7 @@ def fig5(st):
 # ------------------------------------------------------------------ Fig 6: Basque kernels, accuracy, keep sweep
 def fig6(an):
     N["basque"] = an
-    keys = ["pqk_full", "pqk_pruned_W", "pqk_pruned_KTAxW", "pqk_mitigated", "fidelity"]; lab = ["full\n153", "W\n39", "KTA$\\otimes$W\n39", "readout\nrescaled", "fidelity\nkernel"]
+    keys = ["pqk_full", "pqk_pruned_W", "pqk_pruned_KTAxW", "pqk_mitigated", "fidelity"]; lab = ["full\n153", "W\n39", "KTA$\\otimes$W\n39", "resc.\n153", "fidelity\nkernel"]
     fig = plt.figure(figsize=(W2, 100 * MM)); gs = fig.add_gridspec(2, 2); ax1, ax2, ax3, ax4 = [fig.add_subplot(gs[i, j]) for i in range(2) for j in range(2)]
     xk = np.arange(len(keys)); wd = 0.38
     for off, name, col in ((-wd / 2, "good", C["good"]), (wd / 2, "bad", C["bad"])):
@@ -189,7 +189,7 @@ def fig6(an):
     ax1.set_ylim(0.85, 1.0); ax1.set_ylabel("Spearman($K_{\\rm hw}$, $K_{\\rm exact}$)"); ax1.set_xticks(xk); ax1.set_xticklabels(lab, fontsize=6.5); ax1.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.16), ncol=2, fontsize=6.5); ax1.set_xlabel("PQK variant (observables)")
     ax2.set_ylabel("test predictions flipped by noise (%)"); ax2.set_xticks(xk); ax2.set_xticklabels(lab, fontsize=6.5); ax2.set_xlabel("PQK variant (observables)")
     # repeated splits
-    rk = ["full", "W", "KTAxW", "mitigated"]; rl = ["full", "W 25 %", "KTA$\\otimes$W\n25 %", "rescaled"]; xk = np.arange(4)
+    rk = ["full", "W", "KTAxW", "mitigated"]; rl = ["full", "W 25 %", "KTA$\\otimes$W\n25 %", "resc."]; xk = np.arange(4)
     for off, name, col in ((-wd / 2, "good", C["good"]), (wd / 2, "bad", C["bad"])):
         rs = an["chains"][name]["repeated_splits"]
         ax3.bar(xk + off, [100 * rs[k]["acc_mean"] for k in rk], wd, yerr=[100 * rs[k]["acc_se_nadeau_bengio"] for k in rk], color=col, capsize=2, error_kw=dict(lw=0.8))
@@ -197,7 +197,7 @@ def fig6(an):
     for name, col in (("good", C["good"]), ("bad", C["bad"])):
         ax3.axhline(100 * REV["basque"][name]["noiseless_full_repeated"], color=col, ls="--", lw=0.8)
     ax3.plot([], [], "k--", lw=0.8, label="noiseless PQK (153), same splits"); ax3.set_ylim(50, 85)
-    ax3.set_ylabel("test accuracy (%), 50 repeated splits"); ax3.set_xticks(xk); ax3.set_xticklabels(rl, fontsize=6.5); ax3.legend(frameon=False, fontsize=6.3)
+    ax3.set_ylabel("test accuracy (%)\n50 repeated splits"); ax3.set_xticks(xk); ax3.set_xticklabels(rl, fontsize=6.5); ax3.legend(frameon=False, fontsize=6.3)
     # keep sweep (bad chain)
     for name, ls in (("bad", "-"), ("good", ":")):
         ks = an["chains"][name]["keep_sweep"]; x = [100 * r["keep_fraction"] for r in ks]
@@ -235,7 +235,7 @@ def fig8(st, an):
         cnt = st["counts"][f"fid_{name}"]; shots = sum(cnt[0].values()); khw = np.array([c.get("0" * n, 0) / sum(c.values()) for c in cnt])
         sl, ic = np.polyfit(kex, khw, 1); sims = [spearmanr(kex, rng.binomial(shots, kex) / shots).correlation for _ in range(20)]
         ax.scatter(kex, khw, s=2, alpha=.25, color=col, lw=0); ax.plot([0, 1], [0, 1], "k--", lw=0.7); ax.plot([0, 1], [ic, ic + sl], color="k", lw=0.9)
-        ax.set_xlabel("$K^{\\rm fid}_{\\rm exact}$"); ax.set_title(f"{'best' if name == 'good' else 'worst'} chain", fontsize=7.5); ax.text(0.04, 0.9, f"$\\hat K = {sl:.2f}\\,K + {ic:.3f}$", transform=ax.transAxes, fontsize=6.5); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+        ax.set_xlabel("$K^{\\rm fid}_{\\rm exact}$"); ax.set_title(f"{'best' if name == 'good' else 'worst'} chain", fontsize=7.5); ax.text(0.97, 0.04, f"$\\hat K = {sl:.2f}\\,K + {ic:.3f}$", transform=ax.transAxes, fontsize=6, ha="right", va="bottom"); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
         N["fid_check"][name] = {"shots_per_circuit": shots, "n_circuits": len(cnt), "slope": float(sl), "intercept": float(ic), "pearson": float(np.corrcoef(kex, khw)[0, 1]),
                                 "spearman_all_pairs": float(spearmanr(kex, khw).correlation), "spearman_shot_noise_only": [float(np.mean(sims)), float(np.std(sims))],
                                 "msd_hw_exact": float(((khw - kex) ** 2).mean()), "var_shot_noise": float((kex * (1 - kex) / shots).mean())}
@@ -248,8 +248,8 @@ def fig8(st, an):
     rows = np.array(rows); x = np.arange(len(rows))
     for q, col in ((4, "#ff7f0e"), (5, "#d62728")): ax.plot(x, 100 * rows[:, q], "o-", ms=3, color=col, label=f"q{q} ({st['chains']['bad']['chain'][q]})")
     ax.plot(x, 100 * rows[:, :4].mean(1), "s-", ms=3, color="#7f7f7f", label="q0–q3 mean")
-    ax.axvline(2.5, color="k", lw=0.6, ls=":"); ax.text(1, 46, "PQK\n17 Nov", ha="center", va="top", fontsize=6); ax.text(8, 46, "fidelity, 24 Nov", ha="center", va="top", fontsize=6)
-    ax.set_xlabel("job (readout-check circuits)"); ax.set_ylabel("measured readout error (%)"); ax.set_ylim(0, 50); ax.set_title("worst chain: readout checks", fontsize=7.5); ax.legend(frameon=False, fontsize=6, loc="center right")
+    ax.axvline(2.5, color="k", lw=0.6, ls=":"); ax.text(1.1, 46, "PQK\n17 Nov", ha="center", va="top", fontsize=6); ax.text(8, 46, "fidelity, 24 Nov", ha="center", va="top", fontsize=6)
+    ax.set_xlim(-0.8, len(rows) - 0.2); ax.set_xlabel("job (readout-check circuits)"); ax.set_ylabel("measured readout error (%)"); ax.set_ylim(0, 50); ax.set_title("worst chain: readout checks", fontsize=7.5); ax.legend(frameon=False, fontsize=6, loc="center right")
     N["drift_bad"] = {"per_job_readout_pct": (100 * rows).round(2).tolist(), "labels": labels}
     for ax, s in zip(axs, "abc"): panel_label(ax, s, dx=-0.3)
     fig.savefig(FIG + "Fig8.pdf", bbox_inches="tight"); plt.close(fig)

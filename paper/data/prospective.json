@@ -1,0 +1,180 @@
+{
+ "tag": "prosp_fez_20261214T1431",
+ "verdict_class": "NOT EXERCISED (mechanism present)",
+ "rho_W": "0.991",
+ "rho_WH": "0.996",
+ "delta": "+0.005",
+ "lo": "+0.002",
+ "hi": "+0.009",
+ "cx": "0.33",
+ "cy": "0.35",
+ "cz": "0.91",
+ "r0": "0.52",
+ "r1": "0.95",
+ "d": "0.66",
+ "rho_b4": "0.916",
+ "p_meas": "39.2",
+ "ceiling": {
+  "rho_W_ceiling": 0.9974506300951876,
+  "n_hit_W": 16,
+  "slope_dropped": 0.2880266351638477,
+  "slope_added": 0.8157016614260946
+ },
+ "raw": {
+  "tag": "prosp_fez_20261214T1431",
+  "backend": "ibm_fez",
+  "chain": [
+   16,
+   23,
+   24,
+   25,
+   26,
+   27
+  ],
+  "valid_by_criterion": true,
+  "readout_cal_pct": [
+   0.44,
+   0.54,
+   0.34,
+   37.26,
+   0.88,
+   1.46
+  ],
+  "readout_meas_pct": [
+   0.9,
+   1.1,
+   0.85,
+   39.25,
+   0.5,
+   0.85
+  ],
+  "readout_meas_per_job_sick_pct": [
+   39.2
+  ],
+  "spearman": {
+   "full": 0.856417977146144,
+   "W": 0.991316067684796,
+   "WH_same_count": 0.9962625281864326,
+   "WH_whole_ties": 0.9962538902530022,
+   "best4_qubits": 0.9158554853694714,
+   "W_measured_posthoc": 0.9270708414531632,
+   "WH_measured_posthoc": 0.9964433136604316
+  },
+  "delta_WH_minus_W": 0.004946460501636607,
+  "delta_bootstrap_95": [
+   0.002088879987314632,
+   0.008539539241883536
+  ],
+  "n_bootstrap": 1000,
+  "n_kept": {
+   "W": 39,
+   "WH_same_count": 39,
+   "WH_whole_ties": 41,
+   "best4": 66
+  },
+  "overlap_W_WH": 23,
+  "n_train": 56,
+  "n_test": 8,
+  "slopes_1q": {
+   "q0": {
+    "X": [
+     0.953,
+     0.018
+    ],
+    "Y": [
+     0.919,
+     0.015
+    ],
+    "Z": [
+     0.97,
+     0.006
+    ]
+   },
+   "q1": {
+    "X": [
+     0.915,
+     0.023
+    ],
+    "Y": [
+     0.921,
+     0.018
+    ],
+    "Z": [
+     0.93,
+     0.005
+    ]
+   },
+   "q2": {
+    "X": [
+     0.327,
+     0.023
+    ],
+    "Y": [
+     0.349,
+     0.031
+    ],
+    "Z": [
+     0.905,
+     0.01
+    ]
+   },
+   "q3": {
+    "X": [
+     0.266,
+     0.234
+    ],
+    "Y": [
+     0.119,
+     0.62
+    ],
+    "Z": [
+     0.161,
+     0.121
+    ]
+   },
+   "q4": {
+    "X": [
+     0.874,
+     0.03
+    ],
+    "Y": [
+     0.345,
+     0.059
+    ],
+    "Z": [
+     0.332,
+     0.018
+    ]
+   },
+   "q5": {
+    "X": [
+     0.867,
+     0.029
+    ],
+    "Y": [
+     0.31,
+     0.048
+    ],
+    "Z": [
+     0.242,
+     0.054
+    ]
+   }
+  },
+  "mechanism": {
+   "control_side_XY_below_Z_3se": true,
+   "target_side_Z_below_X_3se": true,
+   "hit_vs_unhit_slope_ratio": 0.361388925317377,
+   "n_hit_not_measured_on_sick": 11,
+   "n_unhit": 26
+  },
+  "secondary_WH_ge_best4": true,
+  "scrambled_fit": {
+   "d": 0.659287093751983,
+   "r_readout": 0.5166372752544113,
+   "r_readout_scrambled": 0.9454967535639516,
+   "n_strong": 44
+  },
+  "verdict": "NOT EXERCISED: Delta = +0.0049 [+0.0021, +0.0085]; no resolvable scrambling on this chain (fitted d = 0.66)"
+ }
+}

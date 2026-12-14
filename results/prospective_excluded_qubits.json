@@ -14,6 +14,18 @@
    "measured": 0.0035,
    "when": "2026-12-12T16:19:17.865510+00:00",
    "source": "preflight dcen7vlorb1c738u5i2g"
+  },
+  "111": {
+   "measured": 0.11549999999999999,
+   "calibrated": 0.01904296875,
+   "when": "2026-12-13T15:21:11.161109+00:00",
+   "source": "preflight dcfbfofamn1s73asme50"
+  },
+  "113": {
+   "measured": 0.0905,
+   "calibrated": 0.302001953125,
+   "when": "2026-12-13T15:21:11.161120+00:00",
+   "source": "preflight dcfbfofamn1s73asme50"
   }
  }
 }

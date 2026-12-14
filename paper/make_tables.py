@@ -27,12 +27,12 @@ for name, label in (("good", "ibm\\_basquecountry, best"), ("bad", "ibm\\_basque
     rows.append(f"{label} & {date} & 6 & 150 & {c['chain'][0]}$\\ldots${c['chain'][-1]} & {c['dose_eq']:.2f} & {pct(pc.max(), 1)} / {pct(pm.max(), 1)} & 15$\\times$150 & 1000 & {qpu:.0f} \\\\")
     jobs = ST["jobs"][f"fid_{name}"].values(); qpu = sum(ST["usage_by_job"][j] for j in jobs); date = ST["stage_dates"][f"fid_{name}"][0]
     rows.append(f"\\quad fidelity kernel, {'best' if name == 'good' else 'worst'} & {date} & 6 & 150 & same chain & -- & -- & {ST['n_fid_pairs']} & {ST['shots_per_circuit'][f'fid_{name}'][0]} & {qpu:.0f} \\\\")
-out["tab_runs"] = r"""\begin{sidewaystable}
+out["tab_runs"] = r"""\begin{table}[htbp]
 \caption{Hardware runs. Dose: readout profile of the chain expressed as a multiple of the simulated $1\times$ profile ($0.5/0.5/0.5/6/6/6\,\%$); $p_{\max}$: largest single-qubit readout error on the chain from the calibration of the day / measured by the readout-check circuits; circuits per stage are measurement settings $\times$ data points (PQK) or data-point pairs (fidelity kernel); QPU seconds as charged by the provider.}\label{tab:runs}
-\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\textheight}{@{\extracolsep{\fill}}lcccccccc c@{}}
+\fontsize{6}{7.2}\selectfont\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccccc c@{}}
 \toprule
-Device, chain & date (2026) & $n$ & points & first$\ldots$last qubit & dose & $p_{\max}$ cal / meas (\%) & circuits & shots & QPU (s) \\
+Device, chain & date & $n$ & points & qubits & dose & $p_{\max}$ cal/meas & circuits & shots & QPU (s) \\
 \midrule
 """ + "\n".join(rows) + r"""
 \botrule
@@ -56,8 +56,8 @@ for name, label in (("good", "Best chain"), ("bad", "Worst chain")):
             rows.append(f"fidelity, tensored inversion & -- & {f3(t['spearman'])} & {pct(t['acc'])} & {pct(v['acc_noiseless_same_obs'])} & {f3(t['decision_corr'])} & {pct(t['flips'])} \\\\")
     if name == "good": rows.append("\\midrule")
 out["tab_basque"] = r"""\begin{table}[t]
-\caption{ibm\_basquecountry, 100 training / 50 test Sonar points, fixed split. Spearman: rank correlation between the hardware kernel and the noiseless kernel computed on the \emph{same} observables (training block); acc$_{\rm hw}$ (\%): test accuracy of the SVM trained on the hardware kernel; acc$_{\rm exact}$ (\%): the same with the noiseless kernel on the same observables (the cost of pruning alone); decision corr.\ and flips (\%): agreement between the hardware and the noiseless classifier on the 50 test points (the cost of noise alone). Readout-rescaled: features divided by the measured readout product; tensored inversion: exact inverse of the per-qubit confusion matrices applied to every shot (Sect.~\ref{sec:diag}). Noiseless PQK with all 153 observables: """ + pct(AN["noiseless"]["acc"]) + r"""\,\%. With 50 test points one flip is 2 percentage points and the binomial s.e.\ of an accuracy is $\approx 6$ points.}\label{tab:basque}
-\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{ibm\_basquecountry, 100 training / 50 test Sonar points, fixed split. Spearman: rank correlation between the hardware kernel and the noiseless kernel computed on the \emph{same} observables (training block); acc$_{\rm hw}$ (\%): test accuracy of the SVM trained on the hardware kernel; acc$_{\rm exact}$ (\%): the same with the noiseless kernel on the same observables (the cost of pruning alone); decision corr.\ and flips (\%): agreement between the hardware and the noiseless classifier on the 50 test points (the cost of noise alone). Readout-rescaled: features divided by the measured readout product; tensored inversion: exact inverse of the per-qubit confusion matrices applied to every shot (Methods). Noiseless PQK with all 153 observables: """ + pct(AN["noiseless"]["acc"]) + r"""\,\%. With 50 test points one flip is 2 percentage points and the binomial s.e.\ of an accuracy is $\approx 6$ points.}\label{tab:basque}
+\scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
 \toprule
 Kernel & obs. & Spearman & acc$_{\rm hw}$ & acc$_{\rm exact}$ & dec.\ corr. & flips \\
@@ -76,7 +76,7 @@ for k, lab in (("full", "all observables (153)"), ("W", "pruned by $W$ (39)"), (
 R = AN["chains"]["bad"]["repeated_splits"]["full"]
 out["tab_splits"] = r"""\begin{table}[t]
 \caption{ibm\_basquecountry: test accuracy over """ + str(R["n_splits"]) + r""" stratified random splits (100/""" + str(R["n_test_per_split"]) + r""") of the 150 measured points, KTA re-fitted on every training fold, with the Nadeau--Bengio corrected standard error; flips: mean fraction of test predictions that differ from the noiseless classifier on the same observables.}\label{tab:splits}
-\scriptsize\setlength{\tabcolsep}{3pt}
+\scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccc@{}}
 \toprule
  & \multicolumn{2}{c}{best chain} & \multicolumn{2}{c}{worst chain} \\
@@ -99,8 +99,8 @@ for name, label in (("good", "Best chain"), ("bad", "Worst chain")):
         rows.append(f"{lab} & {f3(sp['mean'])} $\\pm$ {f3(sp['sd'])} & {f3(sp['max'])} & {pct(v['frac_draws_spearman_ge_W'], 1)} / {pct(v['frac_draws_spearman_ge_KTAxW'], 1)} & {pct(v['acc_hw']['mean'])} $\\pm$ {pct(v['acc_hw']['sd'])} & {pct(v['flips']['mean'], 1)} \\\\")
     if name == "good": rows.append("\\midrule")
 out["tab_random"] = r"""\begin{table}[t]
-\caption{Random-pruning control on ibm\_basquecountry: """ + str(RC["n_draws"]) + r""" random subsets of 39 observables per family, evaluated exactly like the selectors (Spearman and accuracy against the noiseless kernel on the same observables, fixed split; see also the ``all observables on the best qubits'' rows of Table~\ref{tab:baselines}). ``$\geq W$ / $\geq$ \KW'': fraction of random draws whose Spearman reaches that of the calibration-based selector.}\label{tab:random}
-\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Random-pruning control on ibm\_basquecountry: """ + str(RC["n_draws"]) + r""" random subsets of 39 observables per family, evaluated exactly like the selectors (Spearman and accuracy against the noiseless kernel on the same observables, fixed split; see also the ``all observables on the best qubits'' rows of main-text Table~\ref{tab:baselines}). ``$\geq W$ / $\geq$ \KW'': fraction of random draws whose Spearman reaches that of the calibration-based selector.}\label{tab:random}
+\scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc@{}}
 \toprule
 Selection (39 obs.) & Spearman & max & $\geq W$/$\geq\KW$ (\%) & acc$_{\rm hw}$ & flips \\
@@ -118,10 +118,10 @@ for j, pr in enumerate(profs):
     ro = P["readout_profiles_pct"][pr]
     rows.append(f"{plab[pr]} & {max(ro):.1f} & " + " & ".join(f3(P["mean_spearman_by_profile"][s][j]) for s in ("full", "random", "w_only", "kta_rank_w")) + " & " +
                 " & ".join(pct(P["mean_acc_by_profile"][s][j], 1) for s in ("full", "random", "w_only", "kta_rank_w")) + f" & {pct(np.mean(np.array(P['acc_ideal'])[:, j]), 1)} \\\\")
-out["tab_panel"] = r"""\begin{sidewaystable}
-\caption{Simulation panel (qiskit-aer, readout noise applied as a confusion process to the sampled bit strings): mean over seven datasets (synthetic, Breast Cancer, Wine, Pima, Heart, Sonar, Ionosphere; PCA to 6 features) of Spearman($K_{\rm noisy},K_{\rm exact}$) and SVM test accuracy, for the full observable set and for three selectors keeping 25\,\% (39 of 153). Noise profiles are the calibrated readout errors of real chains on ibm\_kingston, ibm\_marrakesh and ibm\_fez (October 2026) and two synthetic profiles; $p_{\max}$ is the largest readout error in the profile. 3 seeds per cell, 10 for the sim $4\times$, Marrakesh p90 and Marrakesh worst profiles on five datasets. Gate noise (depolarising, Sect.~\ref{sec:noisesim}) is included; the simulated $W$ carries the routing factor described there.}\label{tab:panel}
-\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\textheight}{@{\extracolsep{\fill}}lccccccccc c@{}}
+out["tab_panel"] = r"""\begin{table}[htbp]
+\caption{Simulation panel (qiskit-aer, readout noise applied as a confusion process to the sampled bit strings): mean over seven datasets (synthetic, Breast Cancer, Wine, Pima, Heart, Sonar, Ionosphere; PCA to 6 features) of Spearman($K_{\rm noisy},K_{\rm exact}$) and SVM test accuracy, for the full observable set and for three selectors keeping 25\,\% (39 of 153). Noise profiles are the calibrated readout errors of real chains on ibm\_kingston, ibm\_marrakesh and ibm\_fez (October 2026) and two synthetic profiles; $p_{\max}$ is the largest readout error in the profile. 3 seeds per cell, 10 for the sim $4\times$, Marrakesh p90 and Marrakesh worst profiles on five datasets. Gate noise (depolarising, Methods of the main text) is included; the simulated $W$ carries the routing factor described there.}\label{tab:panel}
+\fontsize{6}{7.2}\selectfont\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccccc c@{}}
 \toprule
  & & \multicolumn{4}{c}{Spearman vs noiseless} & \multicolumn{5}{c}{test accuracy (\%)} \\
 Profile & $p_{\max}$ (\%) & full & random & $W$ & \KW & full & random & $W$ & \KW & noiseless \\
@@ -140,13 +140,13 @@ for r in C["rows"]:
     rows.append(f"{lab[r['label']]} & {pct(a['classical']['mean'], 1)} & {pct(a['fidelity']['mean'], 1)} & {pct(a['pqk_full']['mean'], 1)} & {pct(a['pqk_pruned']['mean'], 1)} & {pct(a['pqk_w_only']['mean'], 1)} & "
                 f"{f3(g['fidelity']['spearman'])} & {f3(g['pqk_full']['spearman'])} & {f3(g['pqk_pruned']['spearman'])} & {f3(g['pqk_w_only']['spearman'])} \\\\")
 sd = C["rows"][-1]["acc"]
-out["tab_compare"] = r"""\begin{sidewaystable}
+out["tab_compare"] = r"""\begin{table}[htbp]
 \caption{Simulated comparison of four kernels on Sonar (PCA to 6, 200 training / 100 test points, """ + str(len(C["seeds"])) + r""" seeds) under the calibrated readout profiles of real chains, at an equal shot budget of """ + f"{C['pqk_total_shots_per_point']:,}".replace(",", "\\,") + r""" shots per data point (""" + str(C["pqk_shots"]) + r""" shots $\times$ 27 settings for the PQK; """ + str(C["fid_shots"]) + r""" shots for each of the $N_{\rm tr}$ compute--uncompute circuits of a point). Classical: RBF kernel on the same PCA features. Standard deviations over seeds are 3--8 points for all quantum kernels.}\label{tab:compare}
-\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\textheight}{@{\extracolsep{\fill}}lccccc cccc@{}}
+\fontsize{6}{7.2}\selectfont\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc cccc@{}}
 \toprule
  & \multicolumn{5}{c}{test accuracy (\%)} & \multicolumn{4}{c}{Spearman vs noiseless} \\
-Noise profile & classical & fidelity & PQK full & PQK \KW & PQK $W$ & fidelity & PQK full & PQK \KW & PQK $W$ \\
+Noise profile & classical & fidelity & PQK & PQK \KW & PQK $W$ & fidelity & PQK & PQK \KW & PQK $W$ \\
 \midrule
 """ + "\n".join(rows) + r"""
 \botrule
@@ -162,7 +162,7 @@ rows = [f"PQK, all 153 observables & $15\\,N$ & {fmt(2250)} & {fmt(1000)} & {fmt
         f"fidelity kernel & $\\binom{{N_{{\\rm tr}}}}{{2}}+N_{{\\rm te}}N_{{\\rm tr}}$ & {fmt(9950)} & 226 & {fmt(9950*226)} & {qfd:.0f} \\\\"]
 out["tab_cost"] = r"""\begin{table}[t]
 \caption{Measurement cost for $N = N_{\rm tr} + N_{\rm te} = 100 + 50$ points on 6 qubits (both chains together). The fidelity stages were run with the same total number of shots as the PQK stages (\texttt{fid\_shots = matched}); QPU seconds as charged on ibm\_basquecountry. The 9 settings of the pruned set follow from the greedy set cover restricted to the 39 kept observables and were not run separately on hardware; circuits are for 150 points and QPU seconds are for both chains.}\label{tab:cost}
-\scriptsize\setlength{\tabcolsep}{3pt}
+\scriptsize\setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc@{}}
 \toprule
 Kernel & scaling & circuits & shots & total shots & QPU (s) \\
@@ -174,6 +174,6 @@ Kernel & scaling & circuits & shots & total shots & QPU (s) \\
 """
 import os; os.makedirs("paper/tables", exist_ok=True)
 for k, v in out.items():
-    if k in ("tab_runs", "tab_compare", "tab_panel"): v = v.replace("\\end{table}", "\\end{sidewaystable}")
+    if k in ("tab_runs", "tab_compare", "tab_panel"): v = v.replace("\\end{table}", "\\end{table}")
     open(f"paper/tables/{k}.tex", "w").write(v)
 print("wrote", ", ".join(out))

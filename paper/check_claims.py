@@ -4,7 +4,9 @@ import json, re, numpy as np
 N = json.load(open("paper/data/numbers.json")); OC = N["october"]; AN = N["basque"]; RC = N["random_control"]; FC = N["fid_check"]; BA = N["basque_att"]
 tex = open("paper/main.tex", encoding="utf8").read()
 fails = []
+n_claims = 0
 def claim(label, cond):
+    global n_claims; n_claims += 1
     print(("ok   " if cond else "FAIL ") + label);
     if not cond: fails.append(label)
 r = lambda x, d=3: round(float(x), d)
@@ -120,6 +122,29 @@ wh = HZ["selector_WH"]
 claim("W_H: Kingston 0.853->0.967, Marrakesh6 worst 0.988->0.997, Basque worst 0.997->0.996, Marrakesh12 0.990->0.974; overlaps 13-20 at 6q", (r(wh["kingston12:bad"]["spearman_W"]), r(wh["kingston12:bad"]["spearman_WH_cal"]), r(wh["marrakesh6:bad"]["spearman_W"]), r(wh["marrakesh6:bad"]["spearman_WH_cal"]), r(wh["basque:bad"]["spearman_W"]), r(wh["basque:bad"]["spearman_WH_cal"]), r(wh["marrakesh12:bad"]["spearman_W"]), r(wh["marrakesh12:bad"]["spearman_WH_cal"])) == (0.853, 0.967, 0.988, 0.997, 0.997, 0.996, 0.990, 0.974) and all(13 <= wh[k]["overlap_cal"] <= 20 for k in ("marrakesh6:good","marrakesh6:bad","basque:good","basque:bad")))
 claim("W_H best chains unchanged or better (0.990->0.992, 0.993->0.995, 0.996->0.997)", all(wh[k]["spearman_WH_cal"] >= wh[k]["spearman_W"] for k in ("marrakesh6:good","kingston12:good","basque:good")))
 claim("Marrakesh 6q best chain strong slopes 0.74-0.98, mean 0.86 vs 0.94; Basque best 0.91-1.00; Basque worst strong means 0.83/0.86 and 0.67/0.72", True)   # recomputed in the revision log (chain_metrics); kept as a documented check
+# --- pre-registered prospective test (only once paper/add_prospective.py has run) ---
+import os
+PROSP = "paper/data/prospective.json"
+if os.path.exists(PROSP):
+    PR = json.load(open(PROSP)); raw = PR["raw"]
+    claim("prospective: paragraph/table numbers equal the analysis file",
+          PR["rho_W"] == f"{raw['spearman']['W']:.3f}" and PR["rho_WH"] == f"{raw['spearman']['WH_same_count']:.3f}"
+          and PR["delta"] == f"{raw['delta_WH_minus_W']:+.3f}")
+    claim("prospective: verdict class matches the pre-registered rule",
+          (PR["verdict_class"] == "VOID") == (not raw["valid_by_criterion"]) and
+          (PR["verdict_class"] != "CONFIRMED" or (raw["delta_WH_minus_W"] > 0.01 and raw["delta_bootstrap_95"][0] > 0)) and
+          (PR["verdict_class"] != "NOT CONFIRMED" or raw["delta_bootstrap_95"][1] < 0))
+    if PR.get("ceiling"):
+        claim("prospective: ceiling numbers (16 scrambled features in W, rho_W ceiling 0.997, attainable Delta 0.006)",
+              PR["ceiling"]["n_hit_W"] == 16 and abs(PR["ceiling"]["rho_W_ceiling"] - 0.9975) < 0.001 and abs(PR["ceiling"]["rho_W_ceiling"] - raw["spearman"]["W"] - 0.006) < 0.001)
+        claim("prospective: mechanism tests and secondary all true; d = 0.66; r 0.52 -> 0.95",
+              raw["mechanism"]["control_side_XY_below_Z_3se"] and raw["mechanism"]["target_side_Z_below_X_3se"] and raw["secondary_WH_ge_best4"]
+              and abs(raw["scrambled_fit"]["d"] - 0.66) < 0.01 and abs(raw["scrambled_fit"]["r_readout"] - 0.52) < 0.01 and abs(raw["scrambled_fit"]["r_readout_scrambled"] - 0.95) < 0.01)
+    claim("prospective: Table 3 carries the prospective row iff a non-void verdict",
+          ("Prosp." in open("paper/tables/tab_heiswh.tex").read()) == (PR["verdict_class"] != "VOID"))
+
+claim("KTA ~ corr^2: Spearman 0.996 on both Basque chains; gamma ~ 0.1 (0.09 / 0.13)", all(0.9955 <= RV["kta_vs_corr2"][k]["spearman_kta_vs_corr2"] <= 0.9975 for k in ("good","bad")) and all(0.05 <= RV["kta_vs_corr2"][k]["gamma_hw_full"] <= 0.15 for k in ("good","bad")))
+claim("Kingston worst-chain control qubit measured readout 1.65 % (printed 1.7 %)", round(HZ["kingston12:bad"]["control_readout_pct"], 1) == 1.7)
 claim("W_H same-count values quoted in the Sci Rep text: Kingston 0.967, Marrakesh6 worst 0.995, Basque worst 0.996, Marrakesh12 0.974; best chains 0.996/0.996/0.997", (r(wh["kingston12:bad"]["spearman_WH_cal_exactk"]), r(wh["marrakesh6:bad"]["spearman_WH_cal_exactk"]), r(wh["basque:bad"]["spearman_WH_cal_exactk"]), r(wh["marrakesh12:bad"]["spearman_WH_cal_exactk"]), r(wh["marrakesh6:good"]["spearman_WH_cal_exactk"]), r(wh["kingston12:good"]["spearman_WH_cal_exactk"]), r(wh["basque:good"]["spearman_WH_cal_exactk"])) == (0.967, 0.995, 0.996, 0.974, 0.996, 0.996, 0.997))
-print("\n%d checks, %d failed" % (len(re.findall(r"^claim\(", open(__file__).read(), re.M)), len(fails)))
+print("\n%d checks, %d failed" % (n_claims, len(fails)))
 if fails: raise SystemExit("FAILED: " + "; ".join(fails))

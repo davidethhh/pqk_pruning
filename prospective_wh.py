@@ -276,7 +276,7 @@ def preflight(service_name: str | None, max_jobs: int, dry: bool = False, dry_ch
                     excl.setdefault(bname, {})[str(pq)] = {"measured": v, "calibrated": pc, "source": "void run", "when": datetime.now(timezone.utc).isoformat()}
         hit = [pq for i, pq in enumerate(chain) if str(pq) in excl.get(bname, {}) and still_excluded(excl[bname][str(pq)], q["readout"][i])]
         if hit:
-            print(f"   skip {bname} {chain}: qubit(s) {hit} measured outside the pattern today"); continue
+            print(f"   skip {bname} {chain}: qubit(s) {hit} measured outside the pattern (exclusion in force)"); continue
         t2c = q["t2_us"][sick - 1]
         if t2c is None or t2c < CONTROL_T2_MIN_US:
             print(f"   skip {bname} {chain}: control qubit {chain[sick-1]} T2 = {t2c if t2c is None else round(t2c)} us < {CONTROL_T2_MIN_US:.0f}"); continue
@@ -298,6 +298,8 @@ def preflight(service_name: str | None, max_jobs: int, dry: bool = False, dry_ch
             print(f"   next: python prospective_wh.py freeze --from-preflight"); return rec
         if not dry:
             exclude(bname, {chain[i]: v for i, v in bad.items()}, f"preflight {jid}", calibrated={chain[i]: q["readout"][i] for i in bad})
+        for i, v in bad.items():                               # rev. 4.2: also update the in-memory list, so the next candidate in the
+            excl.setdefault(bname, {})[str(chain[i])] = {"measured": v, "calibrated": q["readout"][i], "when": rec["when"], "source": f"preflight {jid}"}   # same call skips these qubits
         rem -= need_pf
     print("   no chain passed pre-flight today; do not run. Scan again tomorrow.")
     return None
